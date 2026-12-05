@@ -119,7 +119,7 @@ body.ej #ex{display:block}body.ej #bm,body.ej #bx,body.ej #rr,body.ej #thr,body.
 <script>
 const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 // The environment must be identical on every device for multiplayer runway assignments.
-const WORLD_VERSION='sky-pilot-world-v8-snake-runway';
+const WORLD_VERSION='sky-pilot-world-v11-mountains-haptics-no-snake';
 let worldRandomState=0x51A7C0DE;
 function worldRandom(){worldRandomState=(worldRandomState+0x6D2B79F5)|0;let t=worldRandomState;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}
 const R=new THREE.WebGLRenderer({antialias:false});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
@@ -141,8 +141,27 @@ addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerW
 
 // terrain
 const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+// Broad, winding alpine belts are generated from world coordinates, so every
+// device sees the same mountain range as terrain tiles stream in around it.
+function mountainMask(x,z){
+ const radial=sm(5200,9000,Math.hypot(x,z));
+ const wx=(fb(x*.00009+31,z*.00009-17)-.5)*2800;
+ const wz=(fb(x*.00009-11,z*.00009+42)-.5)*2500;
+ const xx=x+wx,zz=z+wz;
+ const spineA=Math.abs(zz-(Math.sin(xx*.00013+1.2)*2400+Math.sin(xx*.00031)*650+xx*.12));
+ const spineB=Math.abs(xx-(Math.sin(zz*.00015-2)*1900+Math.sin(zz*.00039)*520-zz*.06));
+ const belts=Math.max(1-sm(1100,4800,spineA),.78*(1-sm(900,4200,spineB)));
+ const regional=.42+.58*sm(.43,.57,fb(x*.00010+13,z*.00010+29));
+ return radial*belts*regional;
+}
+function mountainHeight(x,z){
+ const r1=1-Math.abs(fb(x*.00055+4,z*.00055-9)*2-1);
+ const r2=1-Math.abs(fb(x*.0016-30,z*.0016+17)*2-1);
+ const detail=fb(x*.004+7,z*.004-23);
+ return 700+2450*Math.pow(r1,2.4)+1450*Math.pow(r2,3.2)+500*detail;
+}
 function H0(x,z){let h=Math.sin(x*.0011+.5)*Math.cos(z*.0013)*110+Math.sin(x*.0027+1.3)*Math.sin(z*.0021)*55+Math.sin(x*.006+z*.005)*14+Math.cos(z*.0004+x*.0003)*150+40;
- const t=sm(380,1000,Math.hypot(x,z));h=6+(h-6)*t;const e=sm(500,1300,Math.hypot(x,z)),[d,hw]=riv(x,z);h+=(14-h)*e*.9*(1-sm(150,650,d));return h+(-7-h)*e*(1-sm(hw*.5,hw*1.5,d))}
+ const t=sm(380,1000,Math.hypot(x,z));h=6+(h-6)*t;const e=sm(500,1300,Math.hypot(x,z)),[d,hw]=riv(x,z);h+=(14-h)*e*.9*(1-sm(150,650,d));h+=mountainMask(x,z)*mountainHeight(x,z);return h+(-7-h)*e*(1-sm(hw*.5,hw*1.5,d))}
 // big river: winding channel across the south, [distance to centreline, half width]
 function riv(x,z){const c=1750+Math.sin(x*.0012)*480+Math.sin(x*.0031+1)*140,s=Math.cos(x*.0012)*.576+Math.cos(x*.0031+1)*.434;return[Math.abs(z-c)/Math.sqrt(1+s*s),80+35*Math.sin(x*.002+2)]}
 // sites: flattened areas for cities and runways
@@ -153,10 +172,11 @@ function H(x,z){let h=H0(x,z);for(const s of SI){const d=sd(s,x,z);if(d<s.m)h+=(
   if(Math.hypot(x,z)<1200||SI.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+s.r+150))continue;
   let lo=1e9,hi=-1e9,t=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const u=i*(c?s.w:s.l),v=j*s.w,h=H0(x+u*s.sn+v*s.cs,z+u*s.cs-v*s.sn);lo=Math.min(lo,h);hi=Math.max(hi,h);t+=h}
   if(lo<14||hi>100||hi-lo>(c?60:50))continue;s.h=t/9;SI.push(s);break}}
-// biomes: [desert, jungle, tundra, autumn] weights
+// biome weights: desert, jungle, tundra, autumn, river, high alpine
 const bn=(x,y)=>Math.min(1,Math.max(0,(fb(x,y)-.5)*3.2+.5));
 function bio(x,z){const e=sm(500,1300,Math.hypot(x,z)),T=bn(x*.0005+7,z*.0005+2),W=bn(x*.0005+31,z*.0005+55),hot=sm(.66,.8,T);
- const q=sm(900,250,riv(x,z)[0])*e,m=1-q;return[hot*(1-sm(.42,.58,W))*e*m,hot*sm(.42,.58,W)*e*m,(1-sm(.15,.3,T))*e*m,sm(.28,.38,T)*(1-sm(.42,.52,T))*sm(.45,.58,W)*e*m,q]}
+ const q=sm(900,250,riv(x,z)[0])*e,alpine=mountainMask(x,z),m=(1-q)*(1-alpine);
+ return[hot*(1-sm(.42,.58,W))*e*m,hot*sm(.42,.58,W)*e*m,(1-sm(.15,.3,T))*e*m,sm(.28,.38,T)*(1-sm(.42,.52,T))*sm(.45,.58,W)*e*m,q*(1-alpine),alpine]}
 // infinite terrain: 600 m tiles streamed around the plane (same height/colour functions as before)
 const TLG=new THREE.Group(),TLM=new THREE.MeshLambertMaterial({vertexColors:true,map:DET}),TLT=new Map(),TLS=600,TLN=20,TLC=TLS/TLN,TLR=9,CLD=[];let TCAST=false,TLQ=[],TLX=1e9,TLZ=1e9;S.add(TLG); // Tree meshes and tree-streaming state removed.
 function mkTile(ix,iz){
@@ -171,7 +191,8 @@ function mkTile(ix,iz){
   const nz=fb(x*.002,z*.002),nv=.85+.3*fb(x*.03,z*.03),sl=Math.abs(hg[g+1]-h)+Math.abs(hg[g+w]-h);
   const bw=bio(x,z),bz=sm(.3,.7,nz);let c=M([.55,.52,.3],[.2,.42,.16],sm(.15,.75,nz));
   c=M(c,M([.9,.74,.46],[.76,.52,.3],bz),bw[0]);c=M(c,M([.07,.36,.1],[.04,.26,.08],bz),bw[1]);c=M(c,M([.92,.95,.98],[.78,.85,.9],bz),bw[2]);c=M(c,M([.72,.46,.1],[.55,.25,.1],bz),bw[3]);c=M(c,M([.04,.28,.07],[.02,.2,.05],bz),bw[4]);
-  c=M(c,[.82,.74,.54],1-sm(1,6,h));c=M(c,[.2,.34,.3],(1-sm(-5,1,h))*Math.min(1,bw[4]*2));c=M(c,M([.5,.46,.42],[.68,.4,.26],bw[0]),Math.max(sm(14,34,sl),sm(100,150,h)*.8));c=M(c,[.88,.9,.95],sm(210-nz*50-bw[2]*90,250,h));
+  c=M(c,[.82,.74,.54],1-sm(1,6,h));c=M(c,[.2,.34,.3],(1-sm(-5,1,h))*Math.min(1,bw[4]*2));c=M(c,M([.5,.46,.42],[.68,.4,.26],bw[0]),Math.max(sm(14,34,sl),sm(100,150,h)*.8));
+  c=M(c,[.39,.40,.42],bw[5]*.92);const snowline=Math.max((1-bw[5])*sm(210-nz*50-bw[2]*90,250,h),bw[5]*sm(2450,4100,h));c=M(c,[.91,.94,.98],snowline);
   col[k*3]=c[0]*nv*1.2;col[k*3+1]=c[1]*nv*1.2;col[k*3+2]=c[2]*nv*1.2}
  const idx=new Uint16Array(n*n*6);let o=0;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;idx[o++]=a;idx[o++]=b;idx[o++]=a+1;idx[o++]=b;idx[o++]=b+1;idx[o++]=a+1}
@@ -216,9 +237,26 @@ const WM=new THREE.MeshPhongMaterial({color:0x2672a8,map:WT,bumpMap:WT,bumpScale
 }
 // Tree generation intentionally removed: keep terrain, cities, clouds and all other scenery.
 
-{const pt=tex(128,128,(c,w,h)=>{const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.5,'rgba(240,245,250,.45)');g.addColorStop(1,'rgba(235,242,250,0)');c.fillStyle=g;c.fillRect(0,0,w,h)}),cm=[0xffffff,0xc9d3e0].map(co=>new THREE.SpriteMaterial({map:pt,color:co,transparent:true,depthWrite:false,opacity:.6}));
- for(let i=0;i<70;i++){const c=new THREE.Group();for(let j=0;j<14;j++){const y=worldRandom()*60,b=new THREE.Sprite(cm[y<20?1:0]),s=150+worldRandom()*150;b.scale.set(s,s*.55,1);b.position.set((worldRandom()-.5)*480,y,(worldRandom()-.5)*170);c.add(b)}
-  c.position.set((worldRandom()-.5)*10000,450+worldRandom()*400,(worldRandom()-.5)*10000);c.userData.bx=c.position.x;c.userData.bz=c.position.z;CLD.push(c);S.add(c)}}
+// Layered cumulus clouds: one soft, irregular cloud texture is reused across
+// several overlapping sprites for a fuller 3D look without a heavy particle count.
+{const cloudTex=tex(256,160,(c,w,h)=>{
+ c.clearRect(0,0,w,h);
+ const puffs=[[34,104,42],[72,78,55],[119,60,61],[166,77,52],[211,105,38],[100,113,46],[157,112,43]];
+ for(const [x,y,r] of puffs){const g=c.createRadialGradient(x,y,2,x,y,r);g.addColorStop(0,'rgba(255,255,255,.96)');g.addColorStop(.48,'rgba(255,255,255,.82)');g.addColorStop(.78,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
+ },1,1),cm=[
+  new THREE.SpriteMaterial({map:cloudTex,color:0x9eacbd,transparent:true,depthWrite:false,opacity:.24,fog:false}),
+  new THREE.SpriteMaterial({map:cloudTex,color:0xffffff,transparent:true,depthWrite:false,opacity:.68,fog:false}),
+  new THREE.SpriteMaterial({map:cloudTex,color:0xe9f3ff,transparent:true,depthWrite:false,opacity:.42,fog:false})
+ ];
+ for(let i=0;i<78;i++){
+  const c=new THREE.Group(),shadow=new THREE.Sprite(cm[0]),main=new THREE.Sprite(cm[1]),top=new THREE.Sprite(cm[2]);
+  shadow.scale.set(360,142,1);shadow.position.set(0,-8,12);c.add(shadow);
+  main.scale.set(390,205,1);main.position.set(0,18,0);c.add(main);
+  top.scale.set(265,145,1);top.position.set(-28,48,-10);c.add(top);
+  c.position.set((worldRandom()-.5)*12000,480+worldRandom()*520,(worldRandom()-.5)*12000);
+  c.userData.bx=c.position.x;c.userData.bz=c.position.z;CLD.push(c);S.add(c)
+ }
+}
 
 // aircraft
 const AP=new THREE.Group();S.add(AP);
@@ -375,7 +413,7 @@ function worldTick(t){const px=pos.x,pz=pos.z;streamTiles(px,pz,6);
  WMESH.position.set(Math.round(px/70)*70,0,Math.round(pz/70)*70);
  for(const c of CLD){c.position.x=px+((c.userData.bx-px+5000)%10000+10000)%10000-5000;c.position.z=pz+((c.userData.bz-pz+5000)%10000+10000)%10000-5000}
  radarTick(t)}
-function loop(t){if(R.xr.isPresenting)vrIn();const dt=Math.min(.05,(t-last)/1000);last=t;networkTick(t);networkRender(dt);gunTick(t);mpStepShots(dt);snakeTick(t);if(state==='fly')step(dt);else if(state==='eject')ghost(dt);if(state==='fly'||state==='crash'||state==='eject')bombStep(dt);crStep(dt);aimStep();fxStep(dt);if(R.xr.isPresenting)vrStep(dt);else cam(dt);lite(t);worldTick(t);if(shk>0){shk=Math.max(0,shk-dt*1.3);C.position.x+=rn(-1,1)*shk*6;C.position.y+=rn(-1,1)*shk*6}C.fov+=((state==='fly'&&(bsh||keys.z)&&boost>.02?80:65)-C.fov)*Math.min(1,dt*5);C.updateProjectionMatrix();SKYM.position.copy(R.xr.isPresenting?RIG.position:C.position);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();const sp=SKYM.position.clone().addScaledVector(SD,6000).project(C);PM.uniforms.sun.value.set(sp.x*.5+.5,sp.y*.5+.5);PM.uniforms.k.value=sm(0,.4,C.getWorldDirection(V(0,0,0)).dot(SD))*(1-sm(.9,1.5,Math.max(Math.abs(sp.x),Math.abs(sp.y))));WM.map.offset.x+=dt*.003;if(R.xr.isPresenting)R.render(S,C);else{R.setRenderTarget(RT);R.render(S,C);R.setRenderTarget(null);R.render(PS,PC)}}
+function loop(t){if(R.xr.isPresenting)vrIn();const dt=Math.min(.05,(t-last)/1000);last=t;networkTick(t);networkRender(dt);gunTick(t);mpStepShots(dt);if(state==='fly')step(dt);else if(state==='eject')ghost(dt);if(state==='fly'||state==='crash'||state==='eject')bombStep(dt);crStep(dt);aimStep();fxStep(dt);if(R.xr.isPresenting)vrStep(dt);else cam(dt);lite(t);worldTick(t);if(shk>0){shk=Math.max(0,shk-dt*1.3);C.position.x+=rn(-1,1)*shk*6;C.position.y+=rn(-1,1)*shk*6}C.fov+=((state==='fly'&&(bsh||keys.z)&&boost>.02?80:65)-C.fov)*Math.min(1,dt*5);C.updateProjectionMatrix();SKYM.position.copy(R.xr.isPresenting?RIG.position:C.position);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();const sp=SKYM.position.clone().addScaledVector(SD,6000).project(C);PM.uniforms.sun.value.set(sp.x*.5+.5,sp.y*.5+.5);PM.uniforms.k.value=sm(0,.4,C.getWorldDirection(V(0,0,0)).dot(SD))*(1-sm(.9,1.5,Math.max(Math.abs(sp.x),Math.abs(sp.y))));WM.map.offset.x+=dt*.003;if(R.xr.isPresenting)R.render(S,C);else{R.setRenderTarget(RT);R.render(S,C);R.setRenderTarget(null);R.render(PS,PC)}}
 
 // controls
 let flaps=0,gear=1,brk=0,bsh=0,boost=1,why='',shk=0,burn=0,ej=0,pn=0,bombs=5,lastDrop=0;const rb={l:0,r:0},P0=V(0,0,0),FX=[],rn=(a,b)=>a+worldRandom()*(b-a),RV=m=>V(rn(-1,1),rn(-.3,1),rn(-1,1)).normalize().multiplyScalar(m);
@@ -534,7 +572,7 @@ function mpApplyCollision(event){
  if(pilots.length!==2)return;
  const mine=pilots.find(p=>p.id===MP.id),other=pilots.find(p=>p.id!==MP.id);
  if(mine&&(state==='fly'||state==='eject')){
-  ej=0;document.body.classList.remove('ej');why='You collided with '+String(other&&other.name||'another pilot')+'.';crash(2800,false);
+  vrPulse('left',.88,165,0);vrPulse('right',.88,165,0);ej=0;document.body.classList.remove('ej');why='You collided with '+String(other&&other.name||'another pilot')+'.';crash(2800,false);
  }
  for(const pilot of pilots){
   if(pilot.id===MP.id)continue;
@@ -563,9 +601,9 @@ function mpCreateShotVisual(event,authoritative=false){
  if(event.shotId&&MP.shots.some(s=>s.id===event.shotId))return;
  const origin=V(...event.o),velocity=V(...event.v);if(velocity.lengthSq()<1)return;
  const root=new THREE.Group(),direction=velocity.clone().normalize();
- const tracer=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,4.6,6),new THREE.MeshBasicMaterial({color:0xffd56b}));
- tracer.quaternion.setFromUnitVectors(V(0,1,0),direction);root.add(tracer);
- const tip=new THREE.Mesh(new THREE.SphereGeometry(.19,6,5),new THREE.MeshBasicMaterial({color:0xffffff}));tip.position.copy(direction).multiplyScalar(-2.3);root.add(tip);
+ const tracer=new THREE.Mesh(new THREE.BoxGeometry(.52,.52,.52),new THREE.MeshBasicMaterial({color:0xffd56b,toneMapped:false,fog:false}));
+ tracer.position.set(0,0,0);root.add(tracer);
+ const core=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,.22),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false}));root.add(core);
  root.position.copy(origin);root.frustumCulled=false;S.add(root);
  MP.shots.push({id:String(event.shotId||('shot-'+(++MP.shotSeq))),shooter:String(event.shooter||''),mesh:root,pos:origin.clone(),velocity,life:2.0,authoritative:!!authoritative});
  pf(TF,origin,direction.clone().multiplyScalar(1),.12,2.5,5,1);
@@ -606,7 +644,7 @@ function mpApplyDamage(event){
  const player=MP.players.find(p=>p.id===event.targetId);if(player)player.health=hp;
  if(Array.isArray(event.p)&&event.p.length===3&&event.p.every(Number.isFinite)){const hit=V(...event.p);mpHitSparks(hit)}
  if(event.shotId){const ix=MP.shots.findIndex(s=>s.id===event.shotId);if(ix>=0)mpRemoveShot(ix)}
- if(event.targetId===MP.id){mpUpdateHealthHud();shk=Math.max(shk,.12)}
+ if(event.targetId===MP.id){mpUpdateHealthHud();shk=Math.max(shk,.12);vrPulse('left',.72,115,0);vrPulse('right',.72,115,0)}
 }
 function mpApplyShotDown(event){
  if(!event||typeof event.targetId!=='string')return;
@@ -860,6 +898,7 @@ function gunTick(t){
  if(!held||state!=='fly'||!MP.inRoom||!MP.started){gunNextAt=0;return}
  if(!R.xr.isPresenting){const p=gunPt.copy(pos).addScaledVector(F,900).project(C),cr=$('gunCrosshair').style;cr.display=p.z<1?'block':'none';cr.left=(p.x*.5+.5)*innerWidth+'px';cr.top=(-p.y*.5+.5)*innerHeight+'px'}
  if(t<gunNextAt)return;gunNextAt=t+128;
+ if(R.xr.isPresenting)vrPulse('right',.22,26,85);
  const direction=gunAimDirection().toArray();
  if(MP.host)mpHostFire(MP.id,direction);else mpConnSend(MP.conn,{type:'fire',dir:direction});
 }
@@ -904,6 +943,20 @@ const RIG=new THREE.Group(),CK=new THREE.Group(),VM=(c,e)=>new THREE.MeshLambert
  THK=vb(.045,.09,.06,0xcc2222,-.24,-.39,-.12),bGear=vb(.07,.03,.05,0x1a6a2a,-.3,.03,.09,DSH),bFlap=vb(.07,.03,.05,0x2a4a8a,-.2,.03,.09,DSH),
  HD=[0,1].map(i=>({g:R.xr.getControllerGrip(i),src:null,t:0,c:0,bm:0}));
 let vp=0,vro=0,vru=0,vg=0,vg2=0,vt=0,cal=0,fr=0,fc=0,qb=2,qn=1,vsO=V(0,0,0),ps='ready',stT=0,vtO=0,mk='';
+const hapticLast={left:0,right:0};
+function vrPulse(hand,intensity=.3,duration=35,minGap=70){
+ if(!R.xr.isPresenting)return;
+ const now=performance.now();if(now-(hapticLast[hand]||0)<minGap)return;
+ const entry=HD.find(h=>h.src&&h.src.handedness===hand),gp=entry&&entry.src.gamepad;if(!gp)return;
+ const actuator=(gp.hapticActuators&&gp.hapticActuators[0])||gp.vibrationActuator;
+ if(!actuator)return;hapticLast[hand]=now;
+ try{
+  let result;
+  if(typeof actuator.pulse==='function')result=actuator.pulse(Math.max(0,Math.min(1,intensity)),duration);
+  else if(typeof actuator.playEffect==='function')result=actuator.playEffect('dual-rumble',{duration,strongMagnitude:intensity,weakMagnitude:intensity*.55});
+  if(result&&typeof result.catch==='function')result.catch(()=>{});
+ }catch(_){/* Haptics are optional on some browsers/controllers. */}
+}
 const TX=-.24,TY=-.4,TZ0=-.12,TZR=.24,TA=V(TX,TY,TZ0),TB=V(TX,TY,TZ0-TZR);
 DGC.width=512;DGC.height=256;DSH.rotation.x=.7;RIG.visible=false;S.add(RIG);RIG.add(CK);R.xr.enabled=true;R.xr.setReferenceSpaceType('local-floor');
 const GPm=new THREE.Mesh(new THREE.PlaneGeometry(.5,.23),new THREE.MeshBasicMaterial({map:DGT}));GPm.rotation.x=-PI/2;GPm.position.set(0,.02,-.06);DSH.add(GPm);{const RM2=new THREE.Mesh(new THREE.PlaneGeometry(.15,.15),new THREE.MeshBasicMaterial({map:VRT,transparent:true}));RM2.rotation.x=-PI/2;RM2.position.set(.325,.02,-.06);DSH.add(RM2)}
@@ -917,52 +970,7 @@ const shf=new THREE.Mesh(new THREE.CylinderGeometry(.012,.014,.3,8),VM(0x333333)
 function mkHand(i){const g=new THREE.Group(),m=VM(0xd9a77f),p=new THREE.Mesh(new THREE.BoxGeometry(.085,.03,.1),m),f=[];p.position.z=-.02;g.add(p);[-.032,-.011,.011,.032].forEach(x=>{const j=new THREE.Group(),s=new THREE.Mesh(new THREE.BoxGeometry(.017,.017,.075),m);j.position.set(x,0,-.07);s.position.z=-.037;j.add(s);g.add(j);f.push(j)});const t=new THREE.Group(),ts=new THREE.Mesh(new THREE.BoxGeometry(.02,.02,.06),m);t.position.set(i?-.05:.05,0,-.03);ts.position.z=-.03;t.add(ts);t.rotation.y=i?.5:-.5;g.add(t);g.userData.f=f;return g}
 HD.forEach((h,i)=>{const hm=mkHand(i);h.g.add(hm);h.g.userData.f=hm.userData.f;RIG.add(h.g);h.g.addEventListener('connected',e=>h.src=e.data);h.g.addEventListener('disconnected',()=>h.src=null)});
 const MC=document.createElement('canvas');MC.width=512;MC.height=200;const MX=MC.getContext('2d'),MT=new THREE.CanvasTexture(MC),MSG=new THREE.Mesh(new THREE.PlaneGeometry(.8,.3125),new THREE.MeshBasicMaterial({map:MT,transparent:true,depthTest:false,depthWrite:false,fog:false}));MSG.position.set(0,0,-.85);MSG.renderOrder=999;MSG.visible=false;CK.add(MSG);
-// Cockpit-mounted, controller-ray-interactive Snake screen.
-const snakeCanvas=document.createElement('canvas');snakeCanvas.width=512;snakeCanvas.height=320;
-const snakeCtx=snakeCanvas.getContext('2d'),snakeTexture=new THREE.CanvasTexture(snakeCanvas);
-const snakeFrame=new THREE.Mesh(new THREE.BoxGeometry(.59,.38,.035),new THREE.MeshBasicMaterial({color:0x171f29}));
-snakeFrame.position.set(0,-.245,-.985);CK.add(snakeFrame);
-const snakeScreen=new THREE.Mesh(new THREE.PlaneGeometry(.555,.345),new THREE.MeshBasicMaterial({map:snakeTexture,toneMapped:false,depthTest:true,depthWrite:true}));
-snakeScreen.position.set(0,-.245,-.963);snakeScreen.renderOrder=4;CK.add(snakeScreen);
-const snakeRaycaster=new THREE.Raycaster();let snakeTriggerCapture=false;
-const snakeGame={cols:12,rows:12,cell:16,snake:[],dir:{x:1,y:0},next:{x:1,y:0},food:{x:8,y:6},status:'ready',score:0,nextAt:0,dirty:true};
-function snakeNewGame(){snakeGame.snake=[{x:3,y:6},{x:2,y:6},{x:1,y:6}];snakeGame.dir={x:1,y:0};snakeGame.next={x:1,y:0};snakeGame.score=0;snakeGame.status='playing';snakePlaceFood();snakeGame.nextAt=performance.now()+170;snakeGame.dirty=true;snakeDraw()}
-function snakePlaceFood(){let p;do{p={x:Math.random()*snakeGame.cols|0,y:Math.random()*snakeGame.rows|0}}while(snakeGame.snake.some(s=>s.x===p.x&&s.y===p.y));snakeGame.food=p}
-function snakeTurn(x,y){if(snakeGame.status!=='playing')return;if(x===-snakeGame.dir.x&&y===-snakeGame.dir.y)return;snakeGame.next={x,y};snakeGame.dirty=true}
-function snakePress(x,y){
- if(x>245&&x<505&&y>220&&y<292){if(snakeGame.status==='playing')snakeGame.status='paused';else if(snakeGame.status==='paused'){snakeGame.status='playing';snakeGame.nextAt=performance.now()+170}else snakeNewGame();snakeGame.dirty=true;snakeDraw();return}
- if(y>=60&&y<130&&x>=330&&x<440)snakeTurn(0,-1);
- else if(y>=130&&y<205){if(x>=245&&x<340)snakeTurn(-1,0);else if(x>=340&&x<425)snakeTurn(0,1);else if(x>=425&&x<505)snakeTurn(1,0)}
- snakeGame.dirty=true;snakeDraw()
-}
-function snakeScreenHit(hand){
- const origin=hand.g.getWorldPosition(V(0,0,0)),direction=hand.g.getWorldDirection(V(0,0,0));
- snakeRaycaster.set(origin,direction);const hit=snakeRaycaster.intersectObject(snakeScreen,false)[0];
- if(!hit||!hit.uv)return null;return{x:hit.uv.x*snakeCanvas.width,y:(1-hit.uv.y)*snakeCanvas.height};
-}
-function snakeDraw(){
- const x=snakeCtx;x.clearRect(0,0,512,320);x.fillStyle='#07151d';x.fillRect(0,0,512,320);
- x.fillStyle='#a5f3b2';x.font='bold 22px monospace';x.fillText('SKY SNAKE',15,28);
- x.fillStyle='#d4e8ef';x.font='bold 13px monospace';x.fillText('SCORE '+snakeGame.score,365,28);
- const bx=12,by=48,cs=16;x.fillStyle='#0d242b';x.fillRect(bx-2,by-2,196,196);
- x.strokeStyle='rgba(130,205,170,.15)';x.lineWidth=1;for(let i=0;i<=12;i++){x.beginPath();x.moveTo(bx+i*cs,by);x.lineTo(bx+i*cs,by+192);x.stroke();x.beginPath();x.moveTo(bx,by+i*cs);x.lineTo(bx+192,by+i*cs);x.stroke()}
- x.fillStyle='#ff5b58';x.beginPath();x.arc(bx+snakeGame.food.x*cs+cs/2,by+snakeGame.food.y*cs+cs/2,6,0,Math.PI*2);x.fill();
- snakeGame.snake.forEach((p,i)=>{x.fillStyle=i?'#35b96d':'#b3ff78';x.fillRect(bx+p.x*cs+1,by+p.y*cs+1,cs-2,cs-2)});
- x.fillStyle='#c8d9e7';x.font='bold 12px monospace';x.textAlign='center';x.fillText('POINT THE RIGHT CONTROLLER',370,55);x.fillText('AND PRESS TRIGGER',370,70);
- const btn=(cx,cy,label)=>{x.fillStyle='#18394a';x.strokeStyle='#5bd5e8';x.lineWidth=2;x.beginPath();x.roundRect(cx-27,cy-23,54,46,9);x.fill();x.stroke();x.fillStyle='#fff';x.font='bold 24px sans-serif';x.fillText(label,cx,cy+8)};
- btn(382,105,'▲');btn(292,165,'◀');btn(382,165,'▼');btn(472,165,'▶');
- x.fillStyle='#ffb020';x.strokeStyle='#ffdb86';x.lineWidth=2;x.beginPath();x.roundRect(265,230,230,48,10);x.fill();x.stroke();x.fillStyle='#251800';x.font='bold 19px monospace';
- x.fillText(snakeGame.status==='playing'?'PAUSE':snakeGame.status==='paused'?'RESUME':snakeGame.status==='over'?'PLAY AGAIN':'START',380,260);
- x.textAlign='left';if(snakeGame.status==='over'){x.fillStyle='#fff';x.font='bold 16px monospace';x.fillText('GAME OVER',250,205)}else if(snakeGame.status==='paused'){x.fillStyle='#fff';x.font='bold 14px monospace';x.fillText('PAUSED',335,205)}
- snakeTexture.needsUpdate=true;snakeGame.dirty=false
-}
-function snakeTick(t){
- if(snakeGame.status==='playing'&&t>=snakeGame.nextAt){snakeGame.nextAt=t+Math.max(105,170-snakeGame.score*2);snakeGame.dir={...snakeGame.next};const head={x:snakeGame.snake[0].x+snakeGame.dir.x,y:snakeGame.snake[0].y+snakeGame.dir.y};
-  if(head.x<0||head.x>=snakeGame.cols||head.y<0||head.y>=snakeGame.rows||snakeGame.snake.some((p,i)=>i<snakeGame.snake.length-1&&p.x===head.x&&p.y===head.y))snakeGame.status='over';
-  else{snakeGame.snake.unshift(head);if(head.x===snakeGame.food.x&&head.y===snakeGame.food.y){snakeGame.score++;snakePlaceFood()}else snakeGame.snake.pop()}snakeGame.dirty=true}
- if(snakeGame.dirty)snakeDraw()
-}
-snakeDraw();
+// Cockpit flight dashboard only; no arcade screen.
 const dseg=(p,a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/ab.lengthSq()));return p.distanceTo(a.clone().addScaledVector(ab,t))};
 function vrCal(){const e=R.xr.getCamera(C).matrix.elements;if(e[13]>.2){CK.position.set(e[12],e[13],e[14]);cal=1;return 1}return 0}
 function vrRestart(){if(MP.inRoom&&!MP.started)return;const pz=state==='pause';go();if(!pz){thr=1;vrCal()}vt=0;vg2=0;SP.rotation.set(0,0,0);ps=state;stT=performance.now()}
@@ -979,17 +987,14 @@ function drawMsg(){const f=state==='fly';MSG.visible=!f;if(f){mk='';return}
 function vrIn(){const ss=R.xr.getSession();if(!ss)return;RIG.updateMatrixWorld(true);const now=performance.now();vg=0;vru=0;bsh=0;brk=0;gunVrHeld=false;let hit=0,rs=0,hovT=0,hovS=0,seenL=0,seenR=0;
  if(state!==ps){ps=state;stT=now;vt=0;vg2=0;SP.rotation.set(0,0,0)}
  HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,bombDown=!!(b[4]&&b[4].pressed),bombEdge=bombDown&&!h.a,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.07;
-  const screenHit=!L&&ed&&state==='fly'?snakeScreenHit(h):null;
-  if(!L&&ed)snakeTriggerCapture=!!screenHit;if(!L&&!tr)snakeTriggerCapture=false;
-  if(!L&&tr&&!snakeTriggerCapture)gunVrHeld=true;h.a=bombDown;
-  if(screenHit&&ed){snakePress(screenHit.x,screenHit.y);hit=1}
+  if(!L&&tr)gunVrHeld=true;h.a=bombDown;
   let any=0;for(let i=0;i<b.length;i++)if(i!==3&&b[i]&&b[i].pressed)any|=1<<i;const fresh=any&~h.bm;h.bm=any;h.t=tr;h.g.userData.f.forEach(j=>j.rotation.x=-gv*1.4);
   const rc=!!(b[3]&&b[3].pressed);if(rc&&!h.c){if(!vrCal()){cal=0;fr=0}}h.c=rc;
   if(L)seenL=1;else seenR=1;
   if(state!=='fly'){if(fresh&&now-stT>(state==='eject'?1500:700))rs=1;return}
   if(ed&&near(bGear)){if(!grounded)gear^=1;ui();hit=1}if(ed&&near(bFlap)){flaps^=1;ui();hit=1}if(ed&&near(bEj)){eject();hit=1}
   if(L){const d=dseg(tip,TA,TB);hovT=d<.2?1:0;
-   if(gv>.5&&(vt||hovT)){if(!vt)vtO=tip.z-THK.position.z;vt=1;thr=Math.max(0,Math.min(1,(TZ0-(tip.z-vtO))/TZR))}else if(gv<.35)vt=0;
+   if(gv>.5&&(vt||hovT)){if(!vt)vtO=tip.z-THK.position.z;vt=1;const before=thr;thr=Math.max(0,Math.min(1,(TZ0-(tip.z-vtO))/TZR));if(Math.abs(thr-before)>.004)vrPulse('left',.18,24,105)}else if(gv<.35)vt=0;
    if(tr&&!hit)bsh=1;if(b[4]&&b[4].pressed)brk=1}
   else{vru=g.axes[2]||0;const base=SP.position,d=dseg(tip,base,V(0,.31,0).add(base));hovS=d<.2?1:0;
    if(gv>.5&&(vg2||hovS)){if(!vg2)vsO.copy(tip);vg2=1;vg=1;const v=tip.clone().sub(vsO);vp=vcl(v.z*4);vro=vcl(v.x*4);SP.rotation.set(vcl(v.z*2.5,.6),0,-vcl(v.x*2.5,.6))}else if(gv<.35){vg2=0;SP.rotation.set(0,0,0)}
