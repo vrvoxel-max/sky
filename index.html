@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Sky Pilot Multiplayer</title>
+<title>Sky Pilot Multiplayer · Infinite Radar</title>
 <style>
 :root{color-scheme:dark;--a:#ffb020;--si:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb2:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -79,6 +79,13 @@ body.ej #ex{display:block}body.ej #bm,body.ej #bx,body.ej #rr,body.ej #thr,body.
 #gunCrosshair:before,#gunCrosshair:after{content:'';position:absolute;background:#ffdf83;left:50%;top:50%;transform:translate(-50%,-50%)}
 #gunCrosshair:before{width:2px;height:36px}
 #gunCrosshair:after{width:36px;height:2px}
+#radarPanel{display:none;position:fixed;z-index:7;right:calc(var(--sr) + 104px);top:calc(var(--si) + 10px);width:166px;padding:8px;border:1px solid #ffffff35;border-radius:14px;background:#061522d9;backdrop-filter:blur(8px);box-shadow:0 8px 28px #0005;pointer-events:auto;text-shadow:0 1px 3px #000}
+#radarTitle{font:900 10px/1 system-ui;letter-spacing:1.5px;color:#ffca67;margin:0 0 5px;text-align:center}
+#radarCanvas{display:block;width:148px;height:148px;touch-action:manipulation;cursor:crosshair}
+#radarInfo{min-height:26px;margin-top:4px;text-align:center;color:#dbe9f5;font:700 10px/1.25 system-ui}
+#radarAmmo{color:#ffca67;font-weight:900;margin-top:3px}
+@media(max-width:520px){#radarPanel{right:calc(var(--sr) + 98px);top:calc(var(--si) + 8px);width:126px;padding:5px;border-radius:11px}#radarCanvas{width:114px;height:114px}#radarInfo{font-size:9px;min-height:24px}}
+@media(hover:hover) and (pointer:fine){#L,#sb,#thr,#tw,#bx,#rr{display:none!important}}
 @media(max-width:520px){#ov{padding:14px}#ov>.menu{padding:4px 0 14px}#pk button{width:calc(33.333% - 8px);min-height:55px}#mpCard{padding:12px}.players-list{grid-template-columns:1fr 1fr}.control-help{font-size:10px!important}}
 </style></head><body>
 <div class="h" id="tl">Speed <b id="sp">0</b> km/h<br>Height <b id="al">0</b> m<br>Heading <b id="hd">0</b>°<br>Boost <b id="bo">100</b>%</div>
@@ -107,18 +114,18 @@ body.ej #ex{display:block}body.ej #bm,body.ej #bx,body.ej #rr,body.ej #thr,body.
   <div class="room-actions"><button class="mp-btn primary" id="soloStart">Start flying solo</button><button class="mp-btn quiet" id="leaveRoom">Leave room</button></div>
  </div>
 </section>
-<p class="control-help">PC: WASD / arrows to steer, Shift to accelerate, Ctrl to reduce throttle, G gear, X flaps, B brake, Z boost, P pause. In multiplayer, hold the left mouse button on the screen to aim and fire. Bomber: Space or BOMB to drop. VR: left grip holds the throttle; right grip holds the stick; hold the right controller trigger to fire. Click either thumbstick to recenter.</p>
+<p class="control-help">PC: WASD / arrows to steer, Shift to accelerate, Ctrl to reduce throttle, G gear, X flaps, B brake, Z boost, P pause. Multiplayer: hold left mouse anywhere to fire straight ahead; click a contact on the radar to lock on, then press Space to launch a missile. Bomber bombs remain on the BOMB button or C.</p><p class="control-help">VR: left grip holds the throttle; right grip holds the stick; hold the right trigger to fire forward. Press the right thumbstick to cycle radar targets; press the left controller's upper/back button to launch a locked missile. Click either thumbstick to recenter.</p>
 <p class="control-help">Multiplayer needs internet access. Same Wi-Fi is ideal. The player who creates the room must keep the game page open while everyone plays.</p>
 <div id="gs"><button id="gq"></button><button id="gl"></button><button id="vr">Enter VR</button></div>
 <button class="go" id="gb">Start solo practice</button>
 </div></div>
-<div id="mpHud"><button id="mpHudCode" title="Copy room code">ROOM ------ · 1/4</button><div id="mpHudNames"></div><div id="mpHudHealth">HULL <span id="mpHpText">100%</span><div id="mpHpTrack"><i id="mpHpFill"></i></div></div></div><div id="gunCrosshair" aria-hidden="true"></div>
+<div id="mpHud"><button id="mpHudCode" title="Copy room code">ROOM ------ · 1/4</button><div id="mpHudNames"></div><div id="mpHudHealth">HULL <span id="mpHpText">100%</span><div id="mpHpTrack"><i id="mpHpFill"></i></div></div><div id="mpMissileText" style="margin-top:6px;color:#ffca67;font:900 10px system-ui">MISSILES 2</div></div><section id="radarPanel" aria-label="Multiplayer radar"><div id="radarTitle">TACTICAL RADAR</div><canvas id="radarCanvas" width=296 height=296></canvas><div id="radarInfo">Select a contact to lock on</div><div id="radarAmmo">SPACE · MISSILE</div></section><div id="gunCrosshair" aria-hidden="true"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 // The environment must be identical on every device for multiplayer runway assignments.
-const WORLD_VERSION='sky-pilot-world-v6-air-combat';
+const WORLD_VERSION='sky-pilot-world-v7-infinite-radar-missiles';
 let worldRandomState=0x51A7C0DE;
 function worldRandom(){worldRandomState=(worldRandomState+0x6D2B79F5)|0;let t=worldRandomState;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}
 const R=new THREE.WebGLRenderer({antialias:false});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
@@ -156,16 +163,49 @@ function H(x,z){let h=H0(x,z);for(const s of SI){const d=sd(s,x,z);if(d<s.m)h+=(
 const bn=(x,y)=>Math.min(1,Math.max(0,(fb(x,y)-.5)*3.2+.5));
 function bio(x,z){const e=sm(500,1300,Math.hypot(x,z)),T=bn(x*.0005+7,z*.0005+2),W=bn(x*.0005+31,z*.0005+55),hot=sm(.66,.8,T);
  const q=sm(900,250,riv(x,z)[0])*e,m=1-q;return[hot*(1-sm(.42,.58,W))*e*m,hot*sm(.42,.58,W)*e*m,(1-sm(.15,.3,T))*e*m,sm(.28,.38,T)*(1-sm(.42,.52,T))*sm(.45,.58,W)*e*m,q]}
-{const g=new THREE.PlaneGeometry(9000,9000,300,300);g.rotateX(-PI/2);const P=g.attributes.position,col=new Float32Array(P.count*3);
- for(let i=0;i<P.count;i++){const x=P.getX(i),z=P.getZ(i),h=H(x,z);P.setY(i,h);
-  const nz=fb(x*.002,z*.002),nv=.85+.3*fb(x*.03,z*.03),sl=Math.abs(H(x+30,z)-h)+Math.abs(H(x,z+30)-h),M=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
-  const bw=bio(x,z),bz=sm(.3,.7,nz);let c=M([.55,.52,.3],[.2,.42,.16],sm(.15,.75,nz));
-  c=M(c,M([.9,.74,.46],[.76,.52,.3],bz),bw[0]);c=M(c,M([.07,.36,.1],[.04,.26,.08],bz),bw[1]);c=M(c,M([.92,.95,.98],[.78,.85,.9],bz),bw[2]);c=M(c,M([.72,.46,.1],[.55,.25,.1],bz),bw[3]);c=M(c,M([.04,.28,.07],[.02,.2,.05],bz),bw[4]);
-  c=M(c,[.82,.74,.54],1-sm(1,6,h));c=M(c,[.2,.34,.3],(1-sm(-5,1,h))*Math.min(1,bw[4]*2));c=M(c,M([.5,.46,.42],[.68,.4,.26],bw[0]),Math.max(sm(14,34,sl),sm(100,150,h)*.8));c=M(c,[.88,.9,.95],sm(210-nz*50-bw[2]*90,250,h));
-  col.set(c.map(v=>v*nv*1.2),i*3)}
- g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
- S.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:DET})))}
-const WM=new THREE.MeshPhongMaterial({color:0x2672a8,map:WT,bumpMap:WT,bumpScale:2,specular:0xffffff,shininess:90,transparent:true,opacity:.92});S.add(new THREE.Mesh(new THREE.PlaneGeometry(14000,14000).rotateX(-PI/2),WM));
+// Infinite procedural ground: a deterministic 5x5 window of terrain chunks follows the pilot.
+// Heights and colours are calculated from absolute world coordinates, so every device sees the same map.
+const TERRAIN_CHUNK=2400,TERRAIN_SEGMENTS=48,TERRAIN_RADIUS=2,terrainChunks=new Map();
+const terrainMaterial=new THREE.MeshLambertMaterial({vertexColors:true,map:DET});
+const distantTreeGeo=new THREE.ConeGeometry(1,1,5).translate(0,.5,0),distantTreeMat=new THREE.MeshLambertMaterial({color:0xffffff});
+let worldChunkX=Infinity,worldChunkZ=Infinity;
+function terrainVertexColour(x,z,h){
+ const nz=fb(x*.002,z*.002),nv=.85+.3*fb(x*.03,z*.03),sl=Math.abs(H(x+30,z)-h)+Math.abs(H(x,z+30)-h),M=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+ const bw=bio(x,z),bz=sm(.3,.7,nz);let c=M([.55,.52,.3],[.2,.42,.16],sm(.15,.75,nz));
+ c=M(c,M([.9,.74,.46],[.76,.52,.3],bz),bw[0]);c=M(c,M([.07,.36,.1],[.04,.26,.08],bz),bw[1]);c=M(c,M([.92,.95,.98],[.78,.85,.9],bz),bw[2]);c=M(c,M([.72,.46,.1],[.55,.25,.1],bz),bw[3]);c=M(c,M([.04,.28,.07],[.02,.2,.05],bz),bw[4]);
+ c=M(c,[.82,.74,.54],1-sm(1,6,h));c=M(c,[.2,.34,.3],(1-sm(-5,1,h))*Math.min(1,bw[4]*2));c=M(c,M([.5,.46,.42],[.68,.4,.26],bw[0]),Math.max(sm(14,34,sl),sm(100,150,h)*.8));c=M(c,[.88,.9,.95],sm(210-nz*50-bw[2]*90,250,h));return c.map(v=>v*nv*1.2);
+}
+function chunkSeed(cx,cz){let x=Math.imul(cx|0,0x1f123bb5)^Math.imul(cz|0,0x5f356495)^0x6d2b79f5;return x>>>0}
+function chunkRandom(seedBox){seedBox.v=(seedBox.v+0x6D2B79F5)|0;let t=seedBox.v;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}
+function makeDistantForest(cx,cz){
+ if(Math.hypot(cx*TERRAIN_CHUNK,cz*TERRAIN_CHUNK)<5400)return null;
+ const seed={v:chunkSeed(cx,cz)},max=720,mesh=new THREE.InstancedMesh(distantTreeGeo,distantTreeMat,max),dummy=new THREE.Object3D(),colour=new THREE.Color();let count=0;
+ for(let i=0;i<max;i++){
+  const x=cx*TERRAIN_CHUNK+(chunkRandom(seed)-.5)*(TERRAIN_CHUNK-50),z=cz*TERRAIN_CHUNK+(chunkRandom(seed)-.5)*(TERRAIN_CHUNK-50),h=H(x,z);
+  if(h<9||h>180)continue;const weights=bio(x,z),v=chunkRandom(seed);let col=0x245b2c;
+  if(weights[0]>.42){if(v>.11)continue;col=0x3d8a3a}
+  else if(weights[1]>.38){if(v>.72)continue;col=[0x145b27,0x1f7831,0x267b38][Math.floor(chunkRandom(seed)*3)]}
+  else if(weights[2]>.38){if(v>.48)continue;col=0x87999a}
+  else if(weights[3]>.28){if(v>.78)continue;col=[0xc8601a,0xd4a020,0x963a18][Math.floor(chunkRandom(seed)*3)]}
+  else{if(v>.54)continue;col=0x356c35}
+  const scale=.8+chunkRandom(seed)*1.45;dummy.position.set(x,h,z);dummy.rotation.set(0,chunkRandom(seed)*PI*2,0);dummy.scale.set(scale*4.2,scale*17,scale*4.2);dummy.updateMatrix();mesh.setMatrixAt(count,dummy.matrix);mesh.setColorAt(count,colour.setHex(col));count++;
+ }
+ mesh.count=count;mesh.frustumCulled=false;S.add(mesh);return mesh;
+}
+function makeTerrainChunk(cx,cz){
+ const g=new THREE.PlaneGeometry(TERRAIN_CHUNK,TERRAIN_CHUNK,TERRAIN_SEGMENTS,TERRAIN_SEGMENTS);g.rotateX(-PI/2);const P=g.attributes.position,col=new Float32Array(P.count*3);
+ for(let i=0;i<P.count;i++){const x=cx*TERRAIN_CHUNK+P.getX(i),z=cz*TERRAIN_CHUNK+P.getZ(i),h=H(x,z);P.setY(i,h);col.set(terrainVertexColour(x,z,h),i*3)}
+ g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();const mesh=new THREE.Mesh(g,terrainMaterial);mesh.position.set(cx*TERRAIN_CHUNK,0,cz*TERRAIN_CHUNK);mesh.frustumCulled=false;mesh.receiveShadow=true;S.add(mesh);if(typeof TERR!=='undefined'&&!TERR)TERR=mesh;
+ const forest=makeDistantForest(cx,cz);terrainChunks.set(cx+','+cz,{mesh,forest});
+}
+function updateWorldChunks(x,z,force=false){
+ const cx=Math.floor(x/TERRAIN_CHUNK),cz=Math.floor(z/TERRAIN_CHUNK);if(!force&&cx===worldChunkX&&cz===worldChunkZ)return;worldChunkX=cx;worldChunkZ=cz;const keep=new Set();
+ for(let ix=-TERRAIN_RADIUS;ix<=TERRAIN_RADIUS;ix++)for(let iz=-TERRAIN_RADIUS;iz<=TERRAIN_RADIUS;iz++){const k=(cx+ix)+','+(cz+iz);keep.add(k);if(!terrainChunks.has(k))makeTerrainChunk(cx+ix,cz+iz)}
+ for(const[k,v]of terrainChunks)if(!keep.has(k)){S.remove(v.mesh);v.mesh.geometry.dispose();if(v.forest)S.remove(v.forest);terrainChunks.delete(k)}
+ WATER.position.set(cx*TERRAIN_CHUNK,0,cz*TERRAIN_CHUNK);
+}
+const WM=new THREE.MeshPhongMaterial({color:0x2672a8,map:WT,bumpMap:WT,bumpScale:2,specular:0xffffff,shininess:90,transparent:true,opacity:.92});
+const WATER=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000).rotateX(-PI/2),WM);WATER.frustumCulled=false;S.add(WATER);
 {const cv=document.createElement('canvas');cv.width=128;cv.height=1024;const c=cv.getContext('2d');c.fillStyle='#3b3b3e';c.fillRect(0,0,128,1024);
  for(let i=0;i<9000;i++){const l=40+worldRandom()*40|0;c.fillStyle='rgb('+l+','+l+','+(l+3)+')';c.fillRect(worldRandom()*128,worldRandom()*1024,1+worldRandom()*2,1+worldRandom()*2)}
  c.fillStyle='rgba(0,0,0,.25)';c.fillRect(34,60,14,900);c.fillRect(80,60,14,900);c.fillStyle='#eee';for(let y=100;y<920;y+=90)c.fillRect(61,y,6,50);c.fillRect(4,0,4,1024);c.fillRect(120,0,4,1024);for(const y of[10,982])for(let i=0;i<8;i++)c.fillRect(16+i*12,y,6,32);
@@ -257,7 +297,7 @@ const rg=new THREE.TorusGeometry(30,2.4,8,28);
 function mkRings(){rings.forEach(r=>S.remove(r));rings=[];const p=V(pos.x,Math.max(110,pos.y+100),pos.z-700);let a=0;
  for(let i=0;i<10;i++){const m=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0x44ccff,transparent:true,opacity:.55,fog:false}));
   m.position.copy(p);m.rotation.y=PI-a;S.add(m);rings.push(m);
-  if(Math.hypot(p.x,p.z)>2800)a=Math.atan2(-p.x,p.z);else a+=(worldRandom()-.5)*1.3;
+  a+=(worldRandom()-.5)*1.3;
   p.x+=Math.sin(a)*480;p.z-=Math.cos(a)*480;p.y=Math.min(560,Math.max(p.y+(worldRandom()-.5)*170,Math.max(0,H(p.x,p.z))+70+(SI.some(s=>s.b&&sd(s,p.x,p.z)<60)?110:0)))}
  hi()}
 function hi(){const m=rings[ri];m.material.color.set(0xffb020);m.material.opacity=1}
@@ -286,8 +326,7 @@ function step(dt){
   -ro*2.2*pp.ag*dt*Math.min(1,spd/30)-Rt.y*(grounded?4:lev)*dt)));
  // banked turn in the air, rudder steering on the ground
  let yaw=grounded?-(ro+rud)*.5*Math.min(1,spd/15)*dt:Rt.y*1.2*dt;
- const r=Math.hypot(pos.x,pos.z);let msg='';
- if(r>3900){const d=V(-pos.x/r,0,-pos.z/r),c=F.x*d.z-F.z*d.x;yaw+=-c*1.5*dt;msg='Turn back'}
+ let msg='';
  q.premultiply(new THREE.Quaternion().setFromAxisAngle(Y,yaw)).normalize();
  F.set(0,0,-1).applyQuaternion(q);Rt.set(1,0,0).applyQuaternion(q);
  spd=Math.max(0,spd+(thr*pp.th+(bo?pp.bo:0)-pp.dr*spd*spd*(gear?1:.88)*(flaps?1.3:1)-bk*(grounded?22:.0012*spd*spd)-F.y*22-(grounded?(thr<.02?8:2.5):0))*dt);
@@ -321,7 +360,7 @@ function cam(dt){
   C.lookAt(pos.clone().addScaledVector(F,25))}
  else{C.position.copy(V(0,.9,-1.2).applyQuaternion(q).add(pos));C.quaternion.copy(q);C.up.set(0,1,0)}
 }
-function loop(t){if(R.xr.isPresenting)vrIn();const dt=Math.min(.05,(t-last)/1000);last=t;networkTick(t);networkRender(dt);gunTick(t);mpStepShots(dt);if(state==='fly')step(dt);else if(state==='eject')ghost(dt);if(state==='fly'||state==='crash'||state==='eject')bombStep(dt);crStep(dt);aimStep();fxStep(dt);if(R.xr.isPresenting)vrStep(dt);else cam(dt);lite(t);if(shk>0){shk=Math.max(0,shk-dt*1.3);C.position.x+=rn(-1,1)*shk*6;C.position.y+=rn(-1,1)*shk*6}C.fov+=((state==='fly'&&(bsh||keys.z)&&boost>.02?80:65)-C.fov)*Math.min(1,dt*5);C.updateProjectionMatrix();SKYM.position.copy(R.xr.isPresenting?RIG.position:C.position);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();const sp=SKYM.position.clone().addScaledVector(SD,6000).project(C);PM.uniforms.sun.value.set(sp.x*.5+.5,sp.y*.5+.5);PM.uniforms.k.value=sm(0,.4,C.getWorldDirection(V(0,0,0)).dot(SD))*(1-sm(.9,1.5,Math.max(Math.abs(sp.x),Math.abs(sp.y))));WM.map.offset.x+=dt*.003;if(R.xr.isPresenting)R.render(S,C);else{R.setRenderTarget(RT);R.render(S,C);R.setRenderTarget(null);R.render(PS,PC)}}
+function loop(t){if(R.xr.isPresenting)vrIn();const dt=Math.min(.05,(t-last)/1000);last=t;updateWorldChunks(pos.x,pos.z);networkTick(t);networkRender(dt);gunTick(t);mpStepShots(dt);mpStepMissiles(dt,t);if(t-radarLastDraw>140){radarLastDraw=t;mpDrawRadar()}if(state==='fly')step(dt);else if(state==='eject')ghost(dt);if(state==='fly'||state==='crash'||state==='eject')bombStep(dt);crStep(dt);aimStep();fxStep(dt);if(R.xr.isPresenting)vrStep(dt);else cam(dt);lite(t);if(shk>0){shk=Math.max(0,shk-dt*1.3);C.position.x+=rn(-1,1)*shk*6;C.position.y+=rn(-1,1)*shk*6}C.fov+=((state==='fly'&&(bsh||keys.z)&&boost>.02?80:65)-C.fov)*Math.min(1,dt*5);C.updateProjectionMatrix();SKYM.position.copy(R.xr.isPresenting?RIG.position:C.position);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();const sp=SKYM.position.clone().addScaledVector(SD,6000).project(C);PM.uniforms.sun.value.set(sp.x*.5+.5,sp.y*.5+.5);PM.uniforms.k.value=sm(0,.4,C.getWorldDirection(V(0,0,0)).dot(SD))*(1-sm(.9,1.5,Math.max(Math.abs(sp.x),Math.abs(sp.y))));WM.map.offset.x+=dt*.003;if(R.xr.isPresenting)R.render(S,C);else{R.setRenderTarget(RT);R.render(S,C);R.setRenderTarget(null);R.render(PS,PC)}}
 
 // controls
 let flaps=0,gear=1,brk=0,bsh=0,boost=1,why='',shk=0,burn=0,ej=0,pn=0,bombs=5,lastDrop=0;const rb={l:0,r:0},P0=V(0,0,0),FX=[],rn=(a,b)=>a+worldRandom()*(b-a),RV=m=>V(rn(-1,1),rn(-.3,1),rn(-1,1)).normalize().multiplyScalar(m);
@@ -388,7 +427,7 @@ const MP={
  roomCode:'',id:'',hostId:'',spawn:null,name:'Pilot',players:[],remotes:new Map(),
  connections:new Map(),runways:[],runwayOrder:[],lastSend:0,joinTimer:0,
  states:new Map(),collisionLocks:new Map(),collisionPairs:new Set(),
- shots:[],health:new Map(),lastShot:new Map(),shotSeq:0
+ shots:[],missiles:[],health:new Map(),missileAmmo:new Map(),lastShot:new Map(),lastMissileLaunch:new Map(),shotSeq:0,missileSeq:0,lockTarget:null
 };
 const MP_CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 function mpPeerOptions(){return {debug:1,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}}}
@@ -405,11 +444,12 @@ function mpConnSend(conn,message){if(!conn||!conn.open)return false;try{conn.sen
 function mpClosePeer(){if(MP.joinTimer){clearTimeout(MP.joinTimer);MP.joinTimer=0}const peer=MP.peer;MP.peer=null;MP.conn=null;MP.connections.clear();if(peer){try{peer.destroy()}catch(_){}}}
 function mpClearRemotes(){for(const id of [...MP.remotes.keys()])mpRemoveRemote(id)}
 function mpForgetRoom(message,showStatus=true){
- MP.inRoom=false;MP.started=false;MP.connected=false;MP.connecting=false;MP.host=false;MP.roomCode='';MP.hostId='';MP.id='';MP.spawn=null;MP.players=[];MP.runways=[];MP.runwayOrder=[];MP.states.clear();MP.collisionLocks.clear();MP.collisionPairs.clear();MP.health.clear();MP.lastShot.clear();mpClearShots();gunMouseHeld=false;gunVrHeld=false;$('gunCrosshair').style.display='none';mpUpdateHealthHud();
- mpClosePeer();mpClearRemotes();$('roomInfo').style.display='none';$('mpActions').style.display='grid';$('mpHud').style.display='none';$('gb').style.display='inline-block';mpButtons(false);
+ MP.inRoom=false;MP.started=false;MP.connected=false;MP.connecting=false;MP.host=false;MP.roomCode='';MP.hostId='';MP.id='';MP.spawn=null;MP.players=[];MP.runways=[];MP.runwayOrder=[];MP.states.clear();MP.collisionLocks.clear();MP.collisionPairs.clear();MP.health.clear();MP.missileAmmo.clear();MP.lastShot.clear();MP.lastMissileLaunch.clear();MP.lockTarget=null;mpClearShots();mpClearMissiles();gunMouseHeld=false;gunVrHeld=false;$('gunCrosshair').style.display='none';mpUpdateHealthHud();
+ mpClosePeer();mpClearRemotes();$('roomInfo').style.display='none';$('mpActions').style.display='grid';$('mpHud').style.display='none';$('radarPanel').style.display='none';$('gb').style.display='inline-block';$('radarInfo').textContent='Select a contact to lock on';mpButtons(false);
  if(showStatus&&message)mpStatus(message);
 }
-function mpRoomView(){return{code:MP.roomCode,started:MP.started,players:MP.players.map(p=>({id:p.id,name:p.name,slot:p.slot,runwayIndex:p.runwayIndex,runwayNo:p.runwayNo,spawn:p.spawn,plane:p.plane||0,status:p.status||'ready',health:MP.health.get(p.id)??100}))}}
+function mpMissileCapacity(plane){return plane===4?5:2}
+function mpRoomView(){return{code:MP.roomCode,started:MP.started,players:MP.players.map(p=>({id:p.id,name:p.name,slot:p.slot,runwayIndex:p.runwayIndex,runwayNo:p.runwayNo,spawn:p.spawn,plane:p.plane||0,status:p.status||'ready',health:MP.health.get(p.id)??100,missiles:MP.missileAmmo.get(p.id)??mpMissileCapacity(p.plane||0)}))}}
 function mpHostBroadcast(message){for(const conn of MP.connections.values())mpConnSend(conn,message)}
 function mpHostBroadcastRoom(){const room=mpRoomView();mpRenderRoom(room);mpHostBroadcast({type:'roomUpdate',room})}
 function mpHostError(conn,message){mpConnSend(conn,{type:'error',message});setTimeout(()=>{try{conn.close()}catch(_){}},180)}
@@ -418,8 +458,8 @@ function mpHostAssign(conn,name,plane=0){
  const used=new Set(MP.players.map(p=>p.runwayIndex));const runwayIndex=MP.runwayOrder.find(i=>!used.has(i));
  if(runwayIndex===undefined){mpHostError(conn,'No unused runway is available. Try creating a new room.');return}
  const usedSlots=new Set(MP.players.map(p=>p.slot));let slot=0;while(usedSlots.has(slot))slot++;
- const runway=MP.runways[runwayIndex],player={id:conn.peer,name:mpCleanName(name),slot,runwayIndex,runwayNo:runwayIndex+1,spawn:mpRunwaySpawn(runway),plane:Number.isInteger(plane)?Math.max(0,Math.min(4,plane)):0,status:'ready',health:100};
- MP.players.push(player);MP.health.set(player.id,100);
+ const runway=MP.runways[runwayIndex],planeIndex=Number.isInteger(plane)?Math.max(0,Math.min(4,plane)):0,player={id:conn.peer,name:mpCleanName(name),slot,runwayIndex,runwayNo:runwayIndex+1,spawn:mpRunwaySpawn(runway),plane:planeIndex,status:'ready',health:100,missiles:mpMissileCapacity(planeIndex)};
+ MP.players.push(player);MP.health.set(player.id,100);MP.missileAmmo.set(player.id,player.missiles);
  mpConnSend(conn,{type:'joined',you:{id:player.id,spawn:player.spawn,runwayIndex:player.runwayIndex,runwayNo:player.runwayNo},room:mpRoomView()});
  if(!MP.started&&MP.players.length>=2)mpHostStartRoom();
  else if(MP.started)mpConnSend(conn,{type:'start',spawn:player.spawn,room:mpRoomView()});
@@ -491,8 +531,8 @@ function mpApplyCollision(event){
 }
 function mpHostRelayEvent(id,event){
  if(!event||typeof event.kind!=='string')return;let clean=null;
- if(event.kind==='bomb'&&Array.isArray(event.o)&&event.o.length===3&&Array.isArray(event.v)&&event.v.length===3){const a=[...event.o,...event.v].map(Number);if(a.some(v=>!Number.isFinite(v)||Math.abs(v)>5000))return;clean={kind:'bomb',o:a.slice(0,3),v:a.slice(3,6)}}
- else if(event.kind==='crash'&&Array.isArray(event.p)&&event.p.length===3){const a=event.p.map(Number);if(a.some(v=>!Number.isFinite(v)||Math.abs(v)>5000))return;clean={kind:'crash',p:a}}
+ if(event.kind==='bomb'&&Array.isArray(event.o)&&event.o.length===3&&Array.isArray(event.v)&&event.v.length===3){const a=[...event.o,...event.v].map(Number);if(a.some(v=>!Number.isFinite(v)||Math.abs(v)>10000000))return;clean={kind:'bomb',o:a.slice(0,3),v:a.slice(3,6)}}
+ else if(event.kind==='crash'&&Array.isArray(event.p)&&event.p.length===3){const a=event.p.map(Number);if(a.some(v=>!Number.isFinite(v)||Math.abs(v)>10000000))return;clean={kind:'crash',p:a}}
  if(clean)for(const [peerId,conn] of MP.connections)if(peerId!==id)mpConnSend(conn,{type:'gameEvent',id,event:clean});
 }
 function mpUpdateHealthHud(){
@@ -509,9 +549,8 @@ function mpCreateShotVisual(event,authoritative=false){
  if(event.shotId&&MP.shots.some(s=>s.id===event.shotId))return;
  const origin=V(...event.o),velocity=V(...event.v);if(velocity.lengthSq()<1)return;
  const root=new THREE.Group(),direction=velocity.clone().normalize();
- const tracer=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,4.6,6),new THREE.MeshBasicMaterial({color:0xffd56b}));
- tracer.quaternion.setFromUnitVectors(V(0,1,0),direction);root.add(tracer);
- const tip=new THREE.Mesh(new THREE.SphereGeometry(.19,6,5),new THREE.MeshBasicMaterial({color:0xffffff}));tip.position.copy(direction).multiplyScalar(-2.3);root.add(tip);
+ const tracer=new THREE.Mesh(new THREE.BoxGeometry(.68,.68,.68),new THREE.MeshBasicMaterial({color:0xffd56b}));
+ tracer.quaternion.setFromUnitVectors(V(0,0,-1),direction);root.add(tracer);
  root.position.copy(origin);root.frustumCulled=false;S.add(root);
  MP.shots.push({id:String(event.shotId||('shot-'+(++MP.shotSeq))),shooter:String(event.shooter||''),mesh:root,pos:origin.clone(),velocity,life:2.0,authoritative:!!authoritative});
  pf(TF,origin,direction.clone().multiplyScalar(1),.12,2.5,5,1);
@@ -529,11 +568,8 @@ function mpHostFire(id,dirArray){
  }else if(id===MP.id&&state==='fly'){
   p=pos.clone();orientation=q.clone();speed=spd;
  }else return;
- const forward=V(0,0,-1).applyQuaternion(orientation).normalize();let direction;
- if(Array.isArray(dirArray)&&dirArray.length===3&&dirArray.every(Number.isFinite))direction=V(...dirArray).normalize();else direction=forward.clone();
- if(direction.lengthSq()<.9)direction=forward.clone();
- const alignment=direction.dot(forward);if(alignment<.35)direction.lerp(forward,Math.min(1,(.35-alignment)/.65)).normalize();
- const origin=p.clone().addScaledVector(forward,8.2).addScaledVector(direction,.7);
+ const forward=V(0,0,-1).applyQuaternion(orientation).normalize();const direction=forward.clone();
+ const origin=p.clone().addScaledVector(forward,8.8);
  const velocity=direction.multiplyScalar(520).addScaledVector(forward,Math.min(130,speed*.45));
  const shotId='s'+(++MP.shotSeq)+'-'+Math.floor(now)+'-'+String(id).slice(-5);
  const event={kind:'shot',shotId,shooter:id,o:origin.toArray(),v:velocity.toArray()};
@@ -567,9 +603,9 @@ function mpApplyHealthReset(event){
  MP.health.set(event.targetId,100);const player=MP.players.find(p=>p.id===event.targetId);if(player){player.health=100;player.status='fly'}
  if(event.targetId===MP.id)mpUpdateHealthHud();
 }
-function mpHostDamageTarget(shooterId,targetId,hitPos,shotId){
+function mpHostDamageTarget(shooterId,targetId,hitPos,shotId,amount=12){
  const player=MP.players.find(p=>p.id===targetId);if(!player||(MP.health.get(targetId)??100)<=0)return;
- const hp=Math.max(0,(MP.health.get(targetId)??100)-12);MP.health.set(targetId,hp);player.health=hp;
+ const hp=Math.max(0,(MP.health.get(targetId)??100)-amount);MP.health.set(targetId,hp);player.health=hp;
  const damage={kind:'damage',targetId,shooterId,health:hp,p:hitPos.toArray(),shotId};
  mpHostBroadcast({type:'gameEvent',id:shooterId,event:damage});mpApplyDamage({...damage,shotId:null});
  if(hp<=0){
@@ -581,7 +617,7 @@ function mpHostDamageTarget(shooterId,targetId,hitPos,shotId){
 function mpStepShots(dt){
  for(let i=MP.shots.length-1;i>=0;i--){
   const shot=MP.shots[i],from=shot.pos.clone();shot.pos.addScaledVector(shot.velocity,dt);shot.life-=dt;shot.mesh.position.copy(shot.pos);
-  const direction=shot.velocity.clone().normalize();shot.mesh.quaternion.setFromUnitVectors(V(0,1,0),direction);
+  const direction=shot.velocity.clone().normalize();shot.mesh.quaternion.setFromUnitVectors(V(0,0,-1),direction);
   if(MP.host&&shot.authoritative&&MP.started){
    let hitPlayer=null;
    for(const player of MP.players){
@@ -592,17 +628,81 @@ function mpStepShots(dt){
    }
    if(hitPlayer){mpHostDamageTarget(shot.shooter,hitPlayer.player.id,shot.pos.clone(),shot.id);mpRemoveShot(i);continue}
   }
-  const ground=Math.max(0,H(shot.pos.x,shot.pos.z));if(shot.pos.y<ground+1||shot.life<=0||Math.hypot(shot.pos.x,shot.pos.z)>5200)mpRemoveShot(i);
+  const ground=Math.max(0,H(shot.pos.x,shot.pos.z));if(shot.pos.y<ground+1||shot.life<=0)mpRemoveShot(i);
  }
 }
+const MISSILE_LOCK_RANGE=10500,MISSILE_DAMAGE=45;
+function mpUpdateMissileHud(){
+ const ammo=MP.inRoom?(MP.missileAmmo.get(MP.id)??mpMissileCapacity(pn)):mpMissileCapacity(pn),selected=MP.players.find(p=>p.id===MP.lockTarget),remote=selected&&MP.remotes.get(selected.id);
+ const line=$('mpMissileText');if(line)line.textContent='MISSILES '+ammo+' / '+(pn===4?5:2);
+ const info=$('radarInfo');if(info){if(selected&&remote){const d=remote.targetPos.distanceTo(pos);info.textContent='LOCK: '+selected.name+' · '+(d/1000).toFixed(1)+' km'}else info.textContent='Select a contact to lock on'}
+}
+function mpClearMissiles(){for(let i=MP.missiles.length-1;i>=0;i--)mpRemoveMissile(i)}
+function mpCreateMissile(event,authoritative=false){
+ if(!event||typeof event.missileId!=='string'||!Array.isArray(event.p)||!Array.isArray(event.d)||[...event.p,...event.d].length!==6||[...event.p,...event.d].some(v=>!Number.isFinite(v)))return;
+ let existing=MP.missiles.find(m=>m.id===event.missileId);if(existing)return existing;
+ const root=new THREE.Group();root.frustumCulled=false;
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.24,.34,2.1,8),new THREE.MeshPhongMaterial({color:0x454b54,shininess:95,specular:0x888888}));
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.28,.75,8),new THREE.MeshPhongMaterial({color:0xc5cbd2,shininess:80}));nose.position.y=1.35;
+ const tail=new THREE.Mesh(new THREE.SphereGeometry(.23,8,6),new THREE.MeshBasicMaterial({color:0xff8c32}));tail.position.y=-1.15;
+ const finMat=new THREE.MeshLambertMaterial({color:0x343a42});[-1,1].forEach(side=>{const fin=new THREE.Mesh(new THREE.BoxGeometry(.9,.08,.28),finMat);fin.position.set(side*.35,-.75,0);root.add(fin)});root.add(body,nose,tail);
+ const p=V(...event.p),d=V(...event.d).normalize();root.position.copy(p);root.quaternion.setFromUnitVectors(V(0,1,0),d);S.add(root);
+ const m={id:event.missileId,shooter:String(event.shooter||''),targetId:String(event.targetId||''),root,pos:p.clone(),dir:d.clone(),targetPos:p.clone(),targetDir:d.clone(),speed:Number(event.speed)||210,life:55,authoritative:!!authoritative,lastSync:0,lastSmoke:0,fastEscape:0,lastDistance:Infinity};MP.missiles.push(m);return m;
+}
+function mpRemoveMissile(indexOrId,broadcast=false){
+ const index=typeof indexOrId==='number'?indexOrId:MP.missiles.findIndex(m=>m.id===indexOrId);if(index<0||index>=MP.missiles.length)return;const m=MP.missiles[index];S.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(x=>x.dispose());else o.material.dispose()}});MP.missiles.splice(index,1);
+ if(broadcast&&MP.host)mpHostBroadcast({type:'gameEvent',id:MP.id,event:{kind:'missileEnd',missileId:m.id}});
+}
+function mpHostLaunchMissile(shooterId,targetId){
+ if(!MP.host||!MP.started)return;
+ const shooter=MP.players.find(p=>p.id===shooterId),target=MP.players.find(p=>p.id===targetId);
+ if(!shooter||!target||shooterId===targetId){if(shooterId===MP.id)$('wn').textContent='Select an enemy on the radar';return}
+ const ammo=MP.missileAmmo.get(shooterId)??mpMissileCapacity(shooter.plane||0),now=performance.now(),last=MP.lastMissileLaunch.get(shooterId)||0;
+ if(ammo<=0||now-last<1200)return;
+ const a=MP.states.get(shooterId),b=MP.states.get(targetId);if(!a||!b||now-a.updated>900||now-b.updated>900||a.state.status!=='fly'||b.state.status!=='fly'){if(shooterId===MP.id)$('wn').textContent='Target not available';return}
+ const origin=V(...a.state.p),orientation=new THREE.Quaternion(...a.state.q),forward=V(0,0,-1).applyQuaternion(orientation).normalize(),targetPos=V(...b.state.p),distance=origin.distanceTo(targetPos);
+ if(distance>MISSILE_LOCK_RANGE){if(shooterId===MP.id)$('wn').textContent='Target out of missile range';return}
+ if((MP.health.get(shooterId)??100)<=0)return;
+ MP.lastMissileLaunch.set(shooterId,now);MP.missileAmmo.set(shooterId,ammo-1);shooter.missiles=ammo-1;
+ const missileId='m'+(++MP.missileSeq)+'-'+Math.floor(now)+'-'+String(shooterId).slice(-4),spawn=origin.addScaledVector(forward,11);
+ const event={kind:'missileSpawn',missileId,shooter:shooterId,targetId,p:spawn.toArray(),d:forward.toArray(),speed:200+Math.min(20,(a.state.speed||0)*.1),ammo:ammo-1};
+ mpCreateMissile(event,true);mpHostBroadcast({type:'gameEvent',id:shooterId,event});
+ mpHostBroadcast({type:'gameEvent',id:shooterId,event:{kind:'missileAmmo',shooterId,ammo:ammo-1}});mpHostBroadcastRoom();mpUpdateMissileHud();
+}
+function mpRequestMissile(){
+ if(!MP.inRoom||!MP.started||state!=='fly')return;
+ if(!MP.lockTarget){$('wn').textContent='Select an enemy on the radar first';return}
+ if(MP.host)mpHostLaunchMissile(MP.id,MP.lockTarget);else mpConnSend(MP.conn,{type:'missileFire',targetId:MP.lockTarget});
+}
+function mpStepMissiles(dt,t){
+ for(let i=MP.missiles.length-1;i>=0;i--){const m=MP.missiles[i];
+  if(m.authoritative&&MP.host){
+   const rec=MP.states.get(m.targetId),now=t||performance.now();
+   if(!rec||now-rec.updated>1500||rec.state.status!=='fly'||m.life<=0){mpRemoveMissile(i,true);continue}
+   const target=V(...rec.state.p),targetForward=V(0,0,-1).applyQuaternion(new THREE.Quaternion(...rec.state.q)).normalize(),distance=m.pos.distanceTo(target),lead=Math.min(1.8,distance/Math.max(1,m.speed)*.62),aim=target.addScaledVector(targetForward,(rec.state.speed||0)*lead),desired=aim.sub(m.pos).normalize();
+   const from=m.pos.clone();m.dir.lerp(desired,Math.min(1,1.35*dt)).normalize();m.pos.addScaledVector(m.dir,m.speed*dt);m.life-=dt;m.root.position.copy(m.pos);m.root.quaternion.setFromUnitVectors(V(0,1,0),m.dir);
+   const afterDistance=m.pos.distanceTo(V(...rec.state.p));if((rec.state.speed||0)>m.speed*.9&&afterDistance>m.lastDistance)m.fastEscape+=dt;else m.fastEscape=Math.max(0,m.fastEscape-dt*2);m.lastDistance=afterDistance;
+   if(m.pos.distanceTo(target)<20||mpSegmentPointDistanceSq(from,m.pos,V(...rec.state.p))<22*22){mpHostDamageTarget(m.shooter,m.targetId,m.pos.clone(),null,MISSILE_DAMAGE);remoteCrashEffect(m.pos);mpRemoveMissile(i,true);continue}
+   if(m.life<=0||m.fastEscape>2.4||m.pos.y<Math.max(0,H(m.pos.x,m.pos.z))+2){mpRemoveMissile(i,true);continue}
+   if(now-m.lastSync>90){m.lastSync=now;mpHostBroadcast({type:'gameEvent',id:MP.id,event:{kind:'missileState',missileId:m.id,p:m.pos.toArray(),d:m.dir.toArray()}})}
+  }else{
+   m.pos.lerp(m.targetPos,1-Math.exp(-15*dt));m.dir.lerp(m.targetDir,1-Math.exp(-12*dt)).normalize();m.root.position.copy(m.pos);m.root.quaternion.setFromUnitVectors(V(0,1,0),m.dir);m.life-=dt;if(m.life<=0){mpRemoveMissile(i);continue}
+  }
+  if(t-m.lastSmoke>48){m.lastSmoke=t;const wake=m.dir.clone().multiplyScalar(-9).add(RV(2.1));pf(TK,m.pos.clone(),wake,1.5,2.8,8,0);if(MP.missiles.length<12)pf(TD,m.pos.clone(),wake.clone().multiplyScalar(.6),2.3,1.8,6.5,0)}
+ }
+}
+function mpSelectTarget(id){
+ const r=MP.remotes.get(id);if(!r||r.status==='crash')return;const distance=r.targetPos.distanceTo(pos);if(distance>MISSILE_LOCK_RANGE){$('radarInfo').textContent='Target outside lock range';return}MP.lockTarget=id;mpUpdateMissileHud();mpDrawRadar();
+}
+function mpCycleLockTarget(){const contacts=[...MP.remotes.entries()].filter(([,r])=>r.status!=='crash'&&r.targetPos.distanceTo(pos)<=MISSILE_LOCK_RANGE).sort((a,b)=>a[1].targetPos.distanceTo(pos)-b[1].targetPos.distanceTo(pos));if(!contacts.length){MP.lockTarget=null;mpUpdateMissileHud();mpDrawRadar();return}const i=contacts.findIndex(([id])=>id===MP.lockTarget);MP.lockTarget=contacts[(i+1)%contacts.length][0];mpUpdateMissileHud();mpDrawRadar()}
 function mpHostResetHealth(id){
  if(!MP.host)return;const player=MP.players.find(p=>p.id===id);if(!player)return;
- MP.health.set(id,100);player.health=100;player.status='fly';MP.collisionLocks.delete(id);
+ MP.health.set(id,100);player.health=100;player.status='fly';MP.missileAmmo.set(id,mpMissileCapacity(player.plane||0));player.missiles=mpMissileCapacity(player.plane||0);MP.collisionLocks.delete(id);
  const rec=MP.states.get(id);if(rec){rec.state.status='fly';rec.updated=performance.now()}
- const event={kind:'healthReset',targetId:id};mpHostBroadcast({type:'gameEvent',id,event});mpApplyHealthReset(event);mpHostBroadcastRoom();
+ const event={kind:'healthReset',targetId:id};mpHostBroadcast({type:'gameEvent',id,event});mpHostBroadcast({type:'gameEvent',id,event:{kind:'missileAmmo',shooterId:id,ammo:MP.missileAmmo.get(id)}});mpApplyHealthReset(event);mpHostBroadcastRoom();mpUpdateMissileHud();
 }
 function mpHostRemovePlayer(id,closeConnection=false){
- const conn=MP.connections.get(id);MP.connections.delete(id);const before=MP.players.length;MP.players=MP.players.filter(p=>p.id!==id);MP.states.delete(id);MP.health.delete(id);MP.lastShot.delete(id);for(let i=MP.shots.length-1;i>=0;i--)if(MP.shots[i].shooter===id)mpRemoveShot(i);MP.collisionLocks.delete(id);for(const key of [...MP.collisionPairs])if(key.split('|').includes(id))MP.collisionPairs.delete(key);mpRemoveRemote(id);
+ const conn=MP.connections.get(id);MP.connections.delete(id);const before=MP.players.length;MP.players=MP.players.filter(p=>p.id!==id);MP.states.delete(id);MP.health.delete(id);MP.missileAmmo.delete(id);MP.lastShot.delete(id);MP.lastMissileLaunch.delete(id);for(let i=MP.missiles.length-1;i>=0;i--)if(MP.missiles[i].shooter===id||MP.missiles[i].targetId===id)mpRemoveMissile(i);for(let i=MP.shots.length-1;i>=0;i--)if(MP.shots[i].shooter===id)mpRemoveShot(i);MP.collisionLocks.delete(id);for(const key of [...MP.collisionPairs])if(key.split('|').includes(id))MP.collisionPairs.delete(key);mpRemoveRemote(id);
  if(closeConnection&&conn){try{conn.close()}catch(_){}}
  if(MP.host&&before!==MP.players.length)mpHostBroadcastRoom();
 }
@@ -619,6 +719,7 @@ function mpHostHandleConnection(conn){
   if(data.type==='state')mpHostRelayState(id,data.state);
   else if(data.type==='gameEvent')mpHostRelayEvent(id,data.event);
   else if(data.type==='fire')mpHostFire(id,data.dir);
+  else if(data.type==='missileFire')mpHostLaunchMissile(id,String(data.targetId||''));
   else if(data.type==='respawn')mpHostResetHealth(id);
   else if(data.type==='leave')mpHostRemovePlayer(id,true);
  });
@@ -647,7 +748,7 @@ function mpStartHost(attempt=0){
   MP.runways=mpRunways();MP.runwayOrder=mpShuffle(MP.runways.map((_,i)=>i));
   if(MP.runways.length<4){mpForgetRoom('This world needs at least four runways. Refresh and try again.');return}
   const runwayIndex=MP.runwayOrder[0],spawn=mpRunwaySpawn(MP.runways[runwayIndex]);MP.spawn=spawn;
-  MP.health.clear();MP.health.set(peerId,100);MP.lastShot.clear();MP.players=[{id:peerId,name:MP.name,slot:0,runwayIndex,runwayNo:runwayIndex+1,spawn,plane:pn,status:'ready',health:100}];mpUpdateHealthHud();
+  MP.health.clear();MP.health.set(peerId,100);MP.missileAmmo.clear();MP.missileAmmo.set(peerId,mpMissileCapacity(pn));MP.lastShot.clear();MP.lastMissileLaunch.clear();MP.players=[{id:peerId,name:MP.name,slot:0,runwayIndex,runwayNo:runwayIndex+1,spawn,plane:pn,status:'ready',health:100,missiles:mpMissileCapacity(pn)}];mpUpdateHealthHud();
   mpRenderRoom(mpRoomView());mpStatus('Room created. Share the code and keep this page open while your friends join.');
  });
  peer.on('connection',conn=>{if(MP.peer===peer)mpHostHandleConnection(conn);else try{conn.close()}catch(_){}});
@@ -719,15 +820,16 @@ function mpApplyRemoteState(id,value){
 function mpHudLabel(){const me=MP.players.find(p=>p.id===MP.id);return 'ROOM '+(MP.roomCode||'------')+' · RWY '+(me?String(me.runwayNo):'--')+' · '+MP.players.length+'/4'}
 function mpRenderRoom(room){
  if(!room)return;MP.roomCode=room.code||MP.roomCode;MP.started=!!room.started;MP.players=room.players||[];
+ MP.players.forEach(p=>MP.missileAmmo.set(p.id,Number.isFinite(p.missiles)?Math.max(0,p.missiles):mpMissileCapacity(p.plane||0)));
  $('roomCode').textContent=MP.roomCode||'------';$('roomInfo').style.display='block';$('mpActions').style.display='none';
  $('mpStatus').textContent=MP.started?'Room is live. New pilots can still join using this code.':'Waiting for another pilot. Share the code below; the flight starts automatically when a second person joins.';
  $('soloStart').style.display=(!MP.started&&MP.host)?'block':'none';$('gb').style.display=MP.started?'inline-block':'none';
  $('players').replaceChildren();
  MP.players.forEach((p,i)=>{MP.health.set(p.id,Number.isFinite(p.health)?Math.max(0,Math.min(100,p.health)):MP.health.get(p.id)??100);const chip=document.createElement('div');chip.className='player-chip';const n=document.createElement('span');n.className='pilot-num';n.textContent=(i+1)+'.';const t=document.createElement('span');t.textContent=' '+String(p.name||'Pilot')+' — Runway '+String(p.runwayNo||'?');chip.append(n,t);$('players').append(chip);if(p.id!==MP.id)mpCreateRemote(p)});
  const alive=new Set(MP.players.map(p=>p.id));for(const id of [...MP.remotes.keys()])if(!alive.has(id))mpRemoveRemote(id);
- $('mpHud').style.display=MP.started?'block':'none';$('mpHudCode').textContent=mpHudLabel();$('mpHudNames').textContent=MP.players.map(p=>p.name).join(' · ');mpUpdateHealthHud();
+ $('mpHud').style.display=MP.started?'block':'none';$('radarPanel').style.display=MP.started?'block':'none';$('mpHudCode').textContent=mpHudLabel();$('mpHudNames').textContent=MP.players.map(p=>p.name).join(' · ');mpUpdateHealthHud();mpUpdateMissileHud();
 }
-function mpBegin(spawn,room){MP.inRoom=true;MP.started=true;MP.spawn=spawn;view=0;mpRenderRoom(room);reset(spawn);$('ov').style.display='none';$('wn').textContent='';$('mpHud').style.display='block'}
+function mpBegin(spawn,room){MP.inRoom=true;MP.started=true;MP.spawn=spawn;view=0;mpRenderRoom(room);reset(spawn);$('ov').style.display='none';$('wn').textContent='';$('mpHud').style.display='block';$('radarPanel').style.display='block';mpUpdateMissileHud();mpDrawRadar()}
 function mpMessage(m){
  if(!m||typeof m.type!=='string')return;
  if(m.type==='error'){if(MP.joinTimer){clearTimeout(MP.joinTimer);MP.joinTimer=0}mpForgetRoom(m.message||'The room request could not be completed.');return}
@@ -748,6 +850,10 @@ function mpMessage(m){
   else if(ev.kind==='damage')mpApplyDamage(ev);
   else if(ev.kind==='shotDown')mpApplyShotDown(ev);
   else if(ev.kind==='healthReset')mpApplyHealthReset(ev);
+  else if(ev.kind==='missileSpawn'){mpCreateMissile(ev,false);if(Number.isFinite(ev.ammo))MP.missileAmmo.set(ev.shooter,ev.ammo);mpUpdateMissileHud()}
+  else if(ev.kind==='missileState'){const m=MP.missiles.find(x=>x.id===ev.missileId);if(m&&Array.isArray(ev.p)&&Array.isArray(ev.d)&&[...ev.p,...ev.d].every(Number.isFinite)){m.targetPos.set(...ev.p);m.targetDir.set(...ev.d).normalize()}}
+  else if(ev.kind==='missileEnd'){mpRemoveMissile(ev.missileId);}
+  else if(ev.kind==='missileAmmo'){MP.missileAmmo.set(ev.shooterId,Math.max(0,Number(ev.ammo)||0));mpUpdateMissileHud()} 
   else if(ev.kind==='bomb'&&Array.isArray(ev.o)&&Array.isArray(ev.v)&&[...ev.o,...ev.v].every(Number.isFinite)){const bomb=mkBomb();bomb.scale.setScalar(1.4);S.add(bomb);BB.push({m:bomb,o:V(...ev.o),v:V(...ev.v),t:0,tr:0,owner:m.id||'remote'})}
   else if(ev.kind==='crash'&&Array.isArray(ev.p)&&ev.p.length===3&&ev.p.every(Number.isFinite)){const p=V(...ev.p),bd=bld(p,3,2);if(bd)crumble(bd.s,bd.b);remoteCrashEffect(p)}
   return;
@@ -759,6 +865,18 @@ function networkTick(t){
  const packet={p:[pos.x,pos.y,pos.z],q:[q.x,q.y,q.z,q.w],plane:pn,speed:spd,throttle:thr,gear,flaps,score,status:ej>=2?'crash':state};
  if(MP.host)mpHostRelayState(MP.id,packet);else MP.send({type:'state',state:packet});
 }
+const RADAR_RANGE=12000,radarCanvas=$('radarCanvas'),radarCtx=radarCanvas.getContext('2d');let radarLastDraw=0;
+function mpRadarContacts(){const out=[];for(const[id,r]of MP.remotes){if(r.status==='crash'||performance.now()-r.lastSeen>5000)continue;out.push({id,name:r.name,pos:r.targetPos,dist:r.targetPos.distanceTo(pos),remote:r})}return out}
+function mpRadarPixel(contact,cx,cy,rad){const rel=contact.pos.clone().sub(pos),forward=F.clone();forward.y=0;forward.normalize();const right=V(1,0,0).applyQuaternion(q);right.y=0;right.normalize();const side=rel.dot(right),ahead=rel.dot(forward),scale=(rad-7)/RADAR_RANGE;let x=cx+side*scale,y=cy-ahead*scale;const dx=x-cx,dy=y-cy,l=Math.hypot(dx,dy);if(l>rad-7){x=cx+dx/l*(rad-7);y=cy+dy/l*(rad-7)}return{x,y,edge:Math.hypot(side,ahead)>RADAR_RANGE}}
+function mpDrawRadarContext(ctx,cx,cy,rad,small=false){
+ ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad,0,PI*2);ctx.fillStyle='rgba(3,20,28,.92)';ctx.fill();ctx.clip();ctx.strokeStyle='rgba(97,190,164,.42)';ctx.lineWidth=1.5;
+ for(const f of[1/3,2/3,1]){ctx.beginPath();ctx.arc(cx,cy,rad*f,0,PI*2);ctx.stroke()}ctx.beginPath();ctx.moveTo(cx-rad,cy);ctx.lineTo(cx+rad,cy);ctx.moveTo(cx,cy-rad);ctx.lineTo(cx,cy+rad);ctx.stroke();
+ ctx.strokeStyle='#70d8b0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy-rad+4);ctx.lineTo(cx-5,cy-rad+13);ctx.lineTo(cx+5,cy-rad+13);ctx.closePath();ctx.stroke();
+ const contacts=mpRadarContacts();for(const c of contacts){const p=mpRadarPixel(c,cx,cy,rad),selected=c.id===MP.lockTarget;ctx.beginPath();ctx.arc(p.x,p.y,selected?rad*.105:rad*.075,0,PI*2);ctx.fillStyle=selected?'#ffca45':'#52d9ff';ctx.fill();if(selected){ctx.strokeStyle='#ffef9b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,rad*.17,0,PI*2);ctx.stroke()}if(!small){ctx.fillStyle='#fff';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText(c.name.slice(0,10),Math.min(cx+rad-45,p.x+7),Math.max(cy-rad+9,p.y-6))}}
+ ctx.restore();ctx.beginPath();ctx.arc(cx,cy,rad,0,PI*2);ctx.strokeStyle='#70d8b0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(cx,cy-6);ctx.lineTo(cx-5,cy+5);ctx.lineTo(cx+5,cy+5);ctx.closePath();ctx.fill();
+}
+function mpDrawRadar(){if(!radarCtx||!MP.inRoom||!MP.started)return;const ctx=radarCtx,w=radarCanvas.width,h=radarCanvas.height;ctx.clearRect(0,0,w,h);mpDrawRadarContext(ctx,w/2,h/2,Math.min(w,h)/2-5,false);mpUpdateMissileHud()}
+radarCanvas.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();if(!MP.started)return;const rect=radarCanvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*radarCanvas.width,y=(e.clientY-rect.top)/rect.height*radarCanvas.height,cx=radarCanvas.width/2,cy=radarCanvas.height/2,rad=radarCanvas.width/2-5;let best=null,bestD=Infinity;for(const c of mpRadarContacts()){const p=mpRadarPixel(c,cx,cy,rad),d=Math.hypot(p.x-x,p.y-y);if(d<bestD){bestD=d;best=c}}if(best&&bestD<Math.max(22,rad*.2))mpSelectTarget(best.id);else{MP.lockTarget=null;mpUpdateMissileHud();mpDrawRadar()}});
 function networkRender(dt){for(const [id,r] of MP.remotes){if(performance.now()-r.lastSeen>10000){mpRemoveRemote(id);continue}const a=1-Math.exp(-9*dt);r.root.position.lerp(r.targetPos,a);r.root.quaternion.slerp(r.targetQuat,a)}if(MP.started){let near=null,dist=Infinity;for(const r of MP.remotes.values()){const d=r.targetPos.distanceTo(pos);if(d<dist){dist=d;near=r}}$('mpHudNames').textContent=near?'Nearest: '+near.name+' · '+(dist/1000).toFixed(1)+' km · '+((Math.atan2(near.targetPos.x-pos.x,-(near.targetPos.z-pos.z))*180/PI+360)%360|0)+'°':'Waiting for other pilots'}}
 function remoteCrashEffect(p){const water=Math.max(0,H(p.x,p.z))<.5;if(water){for(let i=0;i<24;i++){const v=RV(rn(10,34));v.y=Math.abs(v.y)*1.5+12;pf(TW,p,v,rn(1,1.8),rn(6,12),rn(18,38),0,28)}}else{pf(TF,p,V(0,0,0),.55,34,190,1);for(let i=0;i<10;i++)pf(TF,p,RV(rn(18,48)),rn(.5,1.1),rn(26,52),rn(70,130),1);for(let i=0;i<10;i++)pf(TK,p,RV(rn(8,20)).add(V(0,10,0)),rn(2,4),rn(24,48),rn(90,150),0)}FL.position.copy(p);FL.position.y+=10;FL.intensity=water?0:2;shk=Math.max(shk,.25)}
 $('createRoom').onclick=e=>{e.stopPropagation();mpConnect('create')};
@@ -771,17 +889,10 @@ async function copyRoomCode(){if(!MP.roomCode)return;try{await navigator.clipboa
 $('copyCode').onclick=e=>{e.stopPropagation();copyRoomCode()};$('mpHudCode').onclick=copyRoomCode;
 let gunMouseHeld=false,gunVrHeld=false,gunNextAt=0,gunNdc={x:0,y:0},gunRaycaster=new THREE.Raycaster();
 function gunSetAim(event){
- const rect=R.domElement.getBoundingClientRect();gunNdc.x=((event.clientX-rect.left)/rect.width)*2-1;gunNdc.y=-((event.clientY-rect.top)/rect.height)*2+1;
- const cross=$('gunCrosshair');cross.style.left=event.clientX+'px';cross.style.top=event.clientY+'px';
+ gunNdc.x=0;gunNdc.y=0;const cross=$('gunCrosshair');cross.style.left=(innerWidth/2)+'px';cross.style.top=(innerHeight/2)+'px';
 }
-function gunAimDirection(){
- if(R.xr.isPresenting)return F.clone().normalize();
- gunRaycaster.setFromCamera(new THREE.Vector2(gunNdc.x,gunNdc.y),C);
- const gunOrigin=pos.clone().addScaledVector(F,8.2),aimPoint=gunRaycaster.ray.origin.clone().addScaledVector(gunRaycaster.ray.direction,900);
- const direction=aimPoint.sub(gunOrigin).normalize(),forward=F.clone().normalize();
- const dot=direction.dot(forward);if(dot<.38)direction.lerp(forward,Math.min(1,(.38-dot)/.62)).normalize();
- return direction;
-}
+function gunAimDirection(){return F.clone().normalize()}
+
 function gunTick(t){
  const held=R.xr.isPresenting?gunVrHeld:gunMouseHeld;
  if(!held||state!=='fly'||!MP.inRoom||!MP.started){gunNextAt=0;return}
@@ -816,7 +927,7 @@ function setGQ(i){const g=GQ[i];gq=i;PR=g.pr;R.setPixelRatio(PR);R.setSize(inner
 function setLP(i){const p=LP[i],u=SKYM.material.uniforms;lp=i;u.hz.value.setRGB(...p.hz);u.zn.value.setRGB(...p.zn);u.sg.value.setRGB(...p.sg);u.sk.value=p.st;SD.set(...p.sd).normalize();sun.color.setHex(p.sc);sun.intensity=p.si;HL.color.setHex(p.hs);HL.groundColor.setHex(p.hg);HL.intensity=p.hi;S.background.setHex(p.fg);S.fog.color.setHex(p.fg);if(WL)WL.emissiveIntensity=p.em;NL.intensity=p.ln;PM.uniforms.sat.value=p.sat;PM.uniforms.tint.value.setRGB(...p.tn);BLm=p.bl;PM.uniforms.bl.value=GQ[gq].bl*BLm;$('gl').textContent='Lighting: '+p.n}
 function lite(t){sun.target.position.copy(pos);sun.position.copy(pos).addScaledVector(SD,500);if(lp==3){const h=t*2e-5%1,u=SKYM.material.uniforms;u.hz.value.setHSL(h,.9,.55);u.zn.value.setHSL((h+.55)%1,.9,.18);u.sg.value.setHSL((h+.3)%1,1,.6);S.background.copy(u.hz.value);S.fog.color.copy(u.hz.value);sun.color.setHSL((h+.15)%1,1,.65);HL.color.setHSL((h+.5)%1,1,.6)}}
 function initGfx(){R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
- S.traverse(o=>{if(!o.isMesh||o===SKYM||o.material===WM||o.material.isMeshBasicMaterial||o.material.isShaderMaterial)return;o.castShadow=o.geometry.type!=='PlaneGeometry';o.receiveShadow=true;if(o.geometry.parameters&&o.geometry.parameters.width===9000)TERR=o;if(o.material.map&&o.material.vertexColors&&!o.geometry.parameters)WL=o.material});
+ S.traverse(o=>{if(!o.isMesh||o===SKYM||o.material===WM||o.material.isMeshBasicMaterial||o.material.isShaderMaterial)return;o.castShadow=o.geometry.type!=='PlaneGeometry';o.receiveShadow=true;if(o.geometry.parameters&&o.geometry.parameters.width===TERRAIN_CHUNK)TERR=o;if(o.material.map&&o.material.vertexColors&&!o.geometry.parameters)WL=o.material});
  if(WL){WL.emissive.set(0xffffff);WL.emissiveMap=tex(128,128,(c,w,h)=>{c.fillStyle='#000';c.fillRect(0,0,w,h);for(let r=0;r<2;r++)for(let k=0;k<2;k++)if((r+k)%2==0){c.fillStyle=r?'#ffcf80':'#ffe6b0';c.fillRect(k*64+9,r*64+12,46,36)}});WL.needsUpdate=true}
  let s={};try{s=JSON.parse(localStorage.getItem('spG'))||{}}catch(e){}
  setGQ(s.q>=0&&s.q<4?s.q:2);setLP(s.l>=0&&s.l<4?s.l:0)}
@@ -826,7 +937,7 @@ const RIG=new THREE.Group(),CK=new THREE.Group(),VM=(c,e)=>new THREE.MeshLambert
  vb=(w,h,d,c,x,y,z,o,e)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),VM(c,e));m.position.set(x,y,z);(o||CK).add(m);return m},
  DGC=document.createElement('canvas'),DGX=DGC.getContext('2d'),DGT=new THREE.CanvasTexture(DGC),DSH=vb(.8,.03,.34,0x1c1f24,0,-.3,-.55),SP=new THREE.Group(),
  THK=vb(.045,.09,.06,0xcc2222,-.24,-.39,-.12),bGear=vb(.07,.03,.05,0x1a6a2a,-.3,.03,.09,DSH),bFlap=vb(.07,.03,.05,0x2a4a8a,-.2,.03,.09,DSH),
- HD=[0,1].map(i=>({g:R.xr.getControllerGrip(i),src:null,t:0,c:0,bm:0}));
+ HD=[0,1].map(i=>({g:R.xr.getControllerGrip(i),src:null,t:0,c:0,bm:0,sel:0,m:0}));
 let vp=0,vro=0,vru=0,vg=0,vg2=0,vt=0,cal=0,fr=0,fc=0,qb=2,qn=1,vsO=V(0,0,0),ps='ready',stT=0,vtO=0,mk='';
 const TX=-.24,TY=-.4,TZ0=-.12,TZR=.24,TA=V(TX,TY,TZ0),TB=V(TX,TY,TZ0-TZR);
 DGC.width=512;DGC.height=256;DSH.rotation.x=.7;RIG.visible=false;S.add(RIG);RIG.add(CK);R.xr.enabled=true;R.xr.setReferenceSpaceType('local-floor');
@@ -856,8 +967,8 @@ function drawMsg(){const f=state==='fly';MSG.visible=!f;if(f){mk='';return}
  MX.fillStyle='#9fd0ff';MX.font='bold 22px sans-serif';MX.fillText(t3,256,178);MT.needsUpdate=true}
 function vrIn(){const ss=R.xr.getSession();if(!ss)return;RIG.updateMatrixWorld(true);const now=performance.now();vg=0;vru=0;bsh=0;brk=0;gunVrHeld=false;let hit=0,rs=0,hovT=0,hovS=0,seenL=0,seenR=0;
  if(state!==ps){ps=state;stT=now;vt=0;vg2=0;SP.rotation.set(0,0,0)}
- HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,bombDown=!!(b[4]&&b[4].pressed),bombEdge=bombDown&&!h.a,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.07;
-  if(!L&&tr)gunVrHeld=true;h.a=bombDown;
+ HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,bombDown=!L&&!!(b[4]&&b[4].pressed),bombEdge=bombDown&&!h.a,missileDown=L&&!!(b[4]&&b[4].pressed),missileEdge=missileDown&&!h.m,selectDown=!L&&!!(b[2]&&b[2].pressed),selectEdge=selectDown&&!h.sel,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.07;
+  if(!L&&tr)gunVrHeld=true;h.a=bombDown;h.m=missileDown;h.sel=selectDown;if(selectEdge)mpCycleLockTarget();if(missileEdge)mpRequestMissile();
   let any=0;for(let i=0;i<b.length;i++)if(i!==3&&b[i]&&b[i].pressed)any|=1<<i;const fresh=any&~h.bm;h.bm=any;h.t=tr;h.g.userData.f.forEach(j=>j.rotation.x=-gv*1.4);
   const rc=!!(b[3]&&b[3].pressed);if(rc&&!h.c){if(!vrCal()){cal=0;fr=0}}h.c=rc;
   if(L)seenL=1;else seenR=1;
@@ -865,7 +976,7 @@ function vrIn(){const ss=R.xr.getSession();if(!ss)return;RIG.updateMatrixWorld(t
   if(ed&&near(bGear)){if(!grounded)gear^=1;ui();hit=1}if(ed&&near(bFlap)){flaps^=1;ui();hit=1}if(ed&&near(bEj)){eject();hit=1}
   if(L){const d=dseg(tip,TA,TB);hovT=d<.2?1:0;
    if(gv>.5&&(vt||hovT)){if(!vt)vtO=tip.z-THK.position.z;vt=1;thr=Math.max(0,Math.min(1,(TZ0-(tip.z-vtO))/TZR))}else if(gv<.35)vt=0;
-   if(tr&&!hit)bsh=1;if(b[4]&&b[4].pressed)brk=1}
+   if(tr&&!hit)bsh=1}
   else{vru=g.axes[2]||0;const base=SP.position,d=dseg(tip,base,V(0,.31,0).add(base));hovS=d<.2?1:0;
    if(gv>.5&&(vg2||hovS)){if(!vg2)vsO.copy(tip);vg2=1;vg=1;const v=tip.clone().sub(vsO);vp=vcl(v.z*4);vro=vcl(v.x*4);SP.rotation.set(vcl(v.z*2.5,.6),0,-vcl(v.x*2.5,.6))}else if(gv<.35){vg2=0;SP.rotation.set(0,0,0)}
    if(bombEdge&&!hit)drop()}});
@@ -880,7 +991,8 @@ function drawDash(){const X=DGX,fly=state==='fly',pp=PLN[pn],al=pos.y-Math.max(0
  X.fillStyle='#ffb020';X.fillRect(160,82,60,4);
  dial(310,()=>{X.fillStyle='#111';X.fillRect(0,0,512,256);nd(310,al/500*6.28,56)});
  X.fillStyle='#7fffa0';X.font='bold 22px monospace';X.fillText('KM/H',396,34);X.fillText('ALT m',396,104);X.font='bold 34px monospace';X.fillText(sp|0,396,72);X.fillText(al|0,396,142);
- X.font='bold 22px monospace';(fly?['THR '+(thr*100|0)+'%  GEAR '+(gear?'DN':'UP')+'  FLAP '+(flaps?'ON':'OFF'),MP.inRoom?'PILOTS '+MP.players.length+'/4  HULL '+(MP.health.get(MP.id)??100)+'%':'',pn==4?'BOMBS '+bombs:'']:[$('os').textContent.slice(0,36),'PRESS ANY BUTTON TO FLY']).forEach((s,i)=>X.fillText(s,12,196+i*28));
+ X.font='bold 22px monospace';(fly?['THR '+(thr*100|0)+'%  GEAR '+(gear?'DN':'UP')+'  FLAP '+(flaps?'ON':'OFF'),MP.inRoom?'PILOTS '+MP.players.length+'/4  HULL '+(MP.health.get(MP.id)??100)+'%':'',pn==4?'BOMBS '+bombs:'']:[$('os').textContent.slice(0,36),'PRESS ANY BUTTON TO FLY']).forEach((s,i)=>X.fillText(s,12,196+i*28,360));
+ if(MP.inRoom&&MP.started){X.fillStyle='#ffca67';X.font='bold 13px monospace';X.fillText('RADAR',407,126);mpDrawRadarContext(X,458,185,43,true);X.fillStyle='#ffca67';X.font='bold 12px monospace';X.fillText('M '+(MP.missileAmmo.get(MP.id)??mpMissileCapacity(pn)),431,245);}
  const hint=fly&&grounded?(thr<.9?'PUSH THROTTLE FORWARD':spd>pp.sv?'PULL BACK NOW!':'ACCELERATING...'):fly&&spd<pp.sv*.9?'STALL - PUSH NOSE DOWN':'';X.fillStyle='#ff5040';X.fillText(hint,12,250);DGT.needsUpdate=true}
 function vrStep(dt){AP.position.copy(pos);AP.quaternion.copy(q);AP.visible=false;RIG.quaternion.copy(q);PB.rotation.z+=(10+thr*60)*dt;
  if(!cal){fr++;const e=R.xr.getCamera(C).matrix.elements;if(fr>90||(fr>15&&e[13]>.2)){CK.position.set(e[12],e[13],e[14]);cal=1}}CK.visible=!!cal;
@@ -897,11 +1009,11 @@ const TH=$('thr');let td=0;const setT=e=>{const b=TH.getBoundingClientRect();thr
 TH.onpointerdown=e=>{TH.setPointerCapture(e.pointerId);td=1;setT(e)};TH.onpointermove=e=>{if(td)setT(e)};TH.onpointerup=TH.onpointercancel=()=>td=0;
 $('bv').onclick=()=>{view=(view+1)%3};$('bi').onclick=e=>{inv=!inv;e.target.textContent=inv?'Inverted':'Invert'};
 // The explicit start button is wired above; clicking the lobby itself never launches the plane.
-addEventListener('keydown',e=>{const n=e.key.toLowerCase();keys[n]=1;if(n===' '&&state!=='fly')go();else if((n===' '||n==='c')&&state==='fly'&&!e.repeat)drop();if(n==='v')view=(view+1)%3;if(n==='p')pause();if(n==='j')eject();if(n==='g'&&!grounded){gear^=1;ui()}if(n==='x'){flaps^=1;ui()}});
+addEventListener('keydown',e=>{const n=e.key.toLowerCase();keys[n]=1;if(n===' '&&state!=='fly')go();else if(n===' '&&state==='fly'&&MP.inRoom&&MP.started&&!e.repeat){e.preventDefault();mpRequestMissile()}else if(n==='c'&&state==='fly'&&!e.repeat)drop();if(n==='v')view=(view+1)%3;if(n==='p')pause();if(n==='j')eject();if(n==='g'&&!grounded){gear^=1;ui()}if(n==='x'){flaps^=1;ui()}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 const pk=$('pk'),CP=V(0,0,0),GV=V(0,0,0),hb=()=>bld(pos,3,2);
 PLN.forEach((p,i)=>{const b=document.createElement('button');b.innerHTML='<b>'+p.n+'</b><br><small>'+p.d+'</small>';b.onpointerdown=e=>{e.stopPropagation();sel(i)};pk.append(b)});
-function sel(i){pn=i;MDL.forEach((m,j)=>m.visible=j==i);[...pk.children].forEach((b,j)=>b.classList.toggle('on',j==i));document.body.classList.toggle('bomber',i==4);ui()}
+function sel(i){pn=i;MDL.forEach((m,j)=>m.visible=j==i);[...pk.children].forEach((b,j)=>b.classList.toggle('on',j==i));document.body.classList.toggle('bomber',i==4);if(!MP.inRoom)$('mpMissileText').textContent='MISSILES '+mpMissileCapacity(pn)+' / '+mpMissileCapacity(pn);ui()}
 // eject: camera stays put, plane flies on unpiloted until it crashes; Exit returns to the plane menu
 function eject(){if(state!=='fly')return;state='eject';ej=1;best=Math.max(best,score);try{localStorage.setItem('spBest',best)}catch(e){}GV.copy(F).multiplyScalar(spd);CP.copy(C.position);if(view==1)view=0;bsh=brk=0;document.body.classList.add('ej');fl.animate([{opacity:.5},{opacity:0}],{duration:500})}
 function ghost(dt){if(ej!=1)return;GV.y-=22*dt;GV.multiplyScalar(1-.04*dt);pos.addScaledVector(GV,dt);spd=GV.length();F.copy(GV).divideScalar(spd);
@@ -911,5 +1023,5 @@ function ghost(dt){if(ej!=1)return;GV.y-=22*dt;GV.multiplyScalar(1-.04*dt);pos.a
  $('wn').textContent=ej==2?'Plane destroyed':'You ejected'}
 function leave(){reset(MP.inRoom&&MP.started?MP.spawn:null);state='ready';C.position.copy(V(0,3.4,13).add(pos));$('wn').textContent='';$('ov').querySelector('h1').textContent='Sky Pilot';$('os').textContent='You ejected. Pick a plane, then fly again.';$('gb').textContent='Tap to fly';pk.style.display='flex';$('ov').style.display='flex'}
 $('bm').onpointerdown=e=>{e.stopPropagation();drop()};$('be').onpointerdown=e=>{e.stopPropagation();eject()};$('ex').onpointerdown=e=>{e.stopPropagation();leave()};
-initGfx();sel(0);mkRings();cam(1);C.position.copy(V(0,3.4,13).add(pos));last=performance.now();R.setAnimationLoop(loop);
+initGfx();sel(0);mkRings();updateWorldChunks(pos.x,pos.z,true);cam(1);C.position.copy(V(0,3.4,13).add(pos));last=performance.now();radarLastDraw=0;R.setAnimationLoop(loop);
 </script></body></html>
