@@ -80,6 +80,19 @@ body.ej #ex{display:block}body.ej #bm,body.ej #bx,body.ej #rr,body.ej #thr,body.
 #gunCrosshair:before,#gunCrosshair:after{content:'';position:absolute;background:#ffdf83;left:50%;top:50%;transform:translate(-50%,-50%)}
 #gunCrosshair:before{width:2px;height:36px}
 #gunCrosshair:after{width:36px;height:2px}
+#vrPreviewHud{display:none;position:fixed;z-index:30;top:12px;left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 24px));align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #ffffff38;border-radius:14px;background:#071522d9;backdrop-filter:blur(10px);box-shadow:0 8px 28px #0005;pointer-events:auto}
+#vrPreviewHud .preview-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+#vrPreviewHud strong{font-size:12px;letter-spacing:1px;color:#ffca67}
+#vrPreviewHud small{font-size:10px;color:#d4e3f0;line-height:1.3}
+#vrPreviewHud .preview-actions{display:flex;gap:7px;flex-shrink:0}
+#vrPreviewHud button{padding:8px 11px;border-radius:9px;border:1px solid #ffffff3d;background:#ffffff13;color:#fff;font:800 11px system-ui;cursor:pointer}
+#vrPreviewHud button.primary{background:#ffb020;color:#241600;border-color:#ffcf73}
+body.vr-preview #tl,body.vr-preview #tc,body.vr-preview #wn,body.vr-preview #rdr,body.vr-preview #bv,body.vr-preview #bi,body.vr-preview #bp,body.vr-preview #be,body.vr-preview #bx,body.vr-preview #rr,body.vr-preview #L,body.vr-preview #sb,body.vr-preview #thr,body.vr-preview #tw,body.vr-preview #bm,body.vr-preview #ex,body.vr-preview #mpHud,body.vr-preview #gunCrosshair{display:none!important}
+body.vr-preview #ov{display:none!important}
+body.vr-preview #vrPreviewHud{display:flex}
+body.vr-preview canvas{cursor:grab}
+body.vr-preview canvas.preview-dragging{cursor:grabbing}
+@media(max-width:520px){#vrPreviewHud{align-items:flex-start}#vrPreviewHud small{max-width:190px}#vrPreviewHud button{padding:8px 9px}}
 @media(max-width:520px){#ov{padding:14px}#ov>.menu{padding:4px 0 14px}#pk button{width:calc(33.333% - 8px);min-height:55px}#mpCard{padding:12px}.players-list{grid-template-columns:1fr 1fr}.control-help{font-size:10px!important}}
 </style></head><body>
 <div class="h" id="tl">Speed <b id="sp">0</b> km/h<br>Height <b id="al">0</b> m<br>Heading <b id="hd">0</b>°<br>Boost <b id="bo">100</b>%</div>
@@ -108,18 +121,19 @@ body.ej #ex{display:block}body.ej #bm,body.ej #bx,body.ej #rr,body.ej #thr,body.
   <div class="room-actions"><button class="mp-btn primary" id="soloStart">Start flying solo</button><button class="mp-btn quiet" id="leaveRoom">Leave room</button></div>
  </div>
 </section>
-<p class="control-help">PC: WASD / arrows to steer, Shift to accelerate, Ctrl to reduce throttle, G gear, X flaps, B brake, Z boost, P pause. In multiplayer, hold the left mouse button to fire straight ahead. Bomber: Space or BOMB to drop. VR: left grip holds the throttle; right grip holds the stick; hold the right controller trigger to fire. Click either thumbstick to recenter.</p>
+<p class="control-help">PC: WASD / arrows to steer, Shift to accelerate, Ctrl to reduce throttle, G gear, X flaps, B brake, Z boost, P pause. Use VR Preview to inspect the headset cockpit with your mouse. In multiplayer, hold the left mouse button to fire straight ahead. Bomber: Space or BOMB to drop. VR: left grip holds the throttle; right grip holds the stick; hold the right controller trigger to fire. Click either thumbstick to recenter.</p>
 <p class="control-help">Multiplayer needs internet access. Same Wi-Fi is ideal. The player who creates the room must keep the game page open while everyone plays.</p>
-<div id="gs"><button id="gq"></button><button id="gl"></button><button id="vr">Enter VR</button></div>
+<div id="gs"><button id="gq"></button><button id="gl"></button><button id="vr">Enter VR</button><button id="vrPreview">VR Preview</button></div>
 <button class="go" id="gb">Start solo practice</button>
 </div></div>
 <div id="mpHud"><button id="mpHudCode" title="Copy room code">ROOM ------ · 1/4</button><div id="mpHudNames"></div><div id="mpHudHealth">HULL <span id="mpHpText">100%</span><div id="mpHpTrack"><i id="mpHpFill"></i></div></div></div><div id="gunCrosshair" aria-hidden="true"></div>
+<div id="vrPreviewHud"><div class="preview-copy"><strong>VR COCKPIT PREVIEW</strong><small>Drag to look around · Click cockpit switches · Drag the throttle · Press Esc to exit</small></div><div class="preview-actions"><button id="previewReset">Reset view</button><button class="primary" id="previewExit">Exit preview</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 // The environment must be identical on every device for multiplayer runway assignments.
-const WORLD_VERSION='sky-pilot-world-v11-mountains-haptics-no-snake';
+const WORLD_VERSION='sky-pilot-world-v12-no-clouds-faster-vr-brake';
 let worldRandomState=0x51A7C0DE;
 function worldRandom(){worldRandomState=(worldRandomState+0x6D2B79F5)|0;let t=worldRandomState;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}
 const R=new THREE.WebGLRenderer({antialias:false});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
@@ -178,7 +192,7 @@ function bio(x,z){const e=sm(500,1300,Math.hypot(x,z)),T=bn(x*.0005+7,z*.0005+2)
  const q=sm(900,250,riv(x,z)[0])*e,alpine=mountainMask(x,z),m=(1-q)*(1-alpine);
  return[hot*(1-sm(.42,.58,W))*e*m,hot*sm(.42,.58,W)*e*m,(1-sm(.15,.3,T))*e*m,sm(.28,.38,T)*(1-sm(.42,.52,T))*sm(.45,.58,W)*e*m,q*(1-alpine),alpine]}
 // infinite terrain: 600 m tiles streamed around the plane (same height/colour functions as before)
-const TLG=new THREE.Group(),TLM=new THREE.MeshLambertMaterial({vertexColors:true,map:DET}),TLT=new Map(),TLS=600,TLN=20,TLC=TLS/TLN,TLR=9,CLD=[];let TCAST=false,TLQ=[],TLX=1e9,TLZ=1e9;S.add(TLG); // Tree meshes and tree-streaming state removed.
+const TLG=new THREE.Group(),TLM=new THREE.MeshLambertMaterial({vertexColors:true,map:DET}),TLT=new Map(),TLS=600,TLN=20,TLC=TLS/TLN,TLR=9;let TCAST=false,TLQ=[],TLX=1e9,TLZ=1e9;S.add(TLG); // Tree meshes and tree-streaming state removed.
 function mkTile(ix,iz){
  const ox=ix*TLS,oz=iz*TLS,n=TLN,w=n+3,hg=new Float32Array(w*w),cnt=(n+1)*(n+1),P=new Float32Array(cnt*3),Nm=new Float32Array(cnt*3),col=new Float32Array(cnt*3),UV=new Float32Array(cnt*2),
   um=((ox%9000)+9000)%9000,vm=((oz%9000)+9000)%9000,M=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
@@ -235,28 +249,9 @@ const WM=new THREE.MeshPhongMaterial({color:0x2672a8,map:WT,bumpMap:WT,bumpScale
    b[7]=P.length/3-v0}
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));bg.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));bg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));bg.setAttribute('color',new THREE.Float32BufferAttribute(Cc,3));s.pa=bg.attributes.position;s.o=s.pa.array.slice();S.add(new THREE.Mesh(bg,wm))}
 }
-// Tree generation intentionally removed: keep terrain, cities, clouds and all other scenery.
+// Tree and cloud generation intentionally removed: terrain, cities and other scenery remain.
 
-// Layered cumulus clouds: one soft, irregular cloud texture is reused across
-// several overlapping sprites for a fuller 3D look without a heavy particle count.
-{const cloudTex=tex(256,160,(c,w,h)=>{
- c.clearRect(0,0,w,h);
- const puffs=[[34,104,42],[72,78,55],[119,60,61],[166,77,52],[211,105,38],[100,113,46],[157,112,43]];
- for(const [x,y,r] of puffs){const g=c.createRadialGradient(x,y,2,x,y,r);g.addColorStop(0,'rgba(255,255,255,.96)');g.addColorStop(.48,'rgba(255,255,255,.82)');g.addColorStop(.78,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
- },1,1),cm=[
-  new THREE.SpriteMaterial({map:cloudTex,color:0x9eacbd,transparent:true,depthWrite:false,opacity:.24,fog:false}),
-  new THREE.SpriteMaterial({map:cloudTex,color:0xffffff,transparent:true,depthWrite:false,opacity:.68,fog:false}),
-  new THREE.SpriteMaterial({map:cloudTex,color:0xe9f3ff,transparent:true,depthWrite:false,opacity:.42,fog:false})
- ];
- for(let i=0;i<78;i++){
-  const c=new THREE.Group(),shadow=new THREE.Sprite(cm[0]),main=new THREE.Sprite(cm[1]),top=new THREE.Sprite(cm[2]);
-  shadow.scale.set(360,142,1);shadow.position.set(0,-8,12);c.add(shadow);
-  main.scale.set(390,205,1);main.position.set(0,18,0);c.add(main);
-  top.scale.set(265,145,1);top.position.set(-28,48,-10);c.add(top);
-  c.position.set((worldRandom()-.5)*12000,480+worldRandom()*520,(worldRandom()-.5)*12000);
-  c.userData.bx=c.position.x;c.userData.bz=c.position.z;CLD.push(c);S.add(c)
- }
-}
+// Cloud sprites removed on request.
 
 // aircraft
 const AP=new THREE.Group();S.add(AP);
@@ -293,7 +288,7 @@ bq(new THREE.BoxGeometry(8.6,.24,2.2),OL,0,.45,7);[-1,1].forEach(s=>bq(new THREE
 [-3.6,3.6].forEach(x=>bgear.push(bq(new THREE.CylinderGeometry(.55,.55,.42,10),0x111111,x,-1.25,-1.4,0,PI/2),bq(new THREE.BoxGeometry(.14,1,.14),0x888888,x,-.8,-1.4)));bgear.push(bq(new THREE.CylinderGeometry(.22,.22,.2,8),0x111111,0,-.85,7,0,PI/2),bq(new THREE.BoxGeometry(.1,.5,.1),0x888888,0,-.6,7));
 const HZ=[-2.8,-1.4,0,1.4,2.8],hang=HZ.map(z=>{const b=mkBomb();b.position.set(0,-(.85-.0462*z)-.1,z);BM.add(b);return b}),bpr={rotation:{get z(){return bprops[0].rotation.z},set z(v){bprops.forEach((p,i)=>p.rotation.z=v+i*.8)}}};AP.add(BM);
 const MDL=[TR,ST,JT,BU,BM],GRS=[GEAR,gls(ST),gls(JT),gls(BU),bgear],PRP=[prop,ST.children.find(m=>m.material.color.getHex()==0x222222),{rotation:{z:0}},bp2,bpr],
- PLN=[{n:'Trainer',d:'Easy and balanced',sv:38,th:10,dr:.000826,ag:1,bo:14},{n:'Stunt',d:'Fast and twitchy',sv:36,th:12,dr:.0009,ag:1.5,bo:16},{n:'Jet',d:'Very fast, long runway',sv:48,th:17,dr:.00072,ag:1.15,bo:20},{n:'Bush',d:'Slow, lands anywhere',sv:28,th:8,dr:.0011,ag:.9,bo:10},{n:'Bomber',d:'Drops 5 bombs',sv:40,th:11,dr:.00088,ag:.8,bo:11}];
+ PLN=[{n:'Trainer',d:'Easy and balanced',sv:38,th:11,dr:.000793,ag:1,bo:15.4},{n:'Stunt',d:'Fast and twitchy',sv:36,th:13.2,dr:.000864,ag:1.5,bo:17.6},{n:'Jet',d:'Very fast, long runway',sv:48,th:18.7,dr:.000691,ag:1.15,bo:22},{n:'Bush',d:'Slow, lands anywhere',sv:28,th:8.8,dr:.001056,ag:.9,bo:11},{n:'Bomber',d:'Drops 5 bombs',sv:40,th:12.1,dr:.000845,ag:.8,bo:12.1}];
 
 // rings
 let rings=[],ri=0,score=0,best=0;try{best=+localStorage.getItem('spBest')||0}catch(e){}
@@ -411,9 +406,8 @@ function radarTick(t){if(t-rlast<33)return;rlast=t;const rg=RRG[rri];
  const on=$('ov').style.display==='none';RDC.style.display=on?'block':'none';if(on)radarDraw(RDX,240,rg)}
 function worldTick(t){const px=pos.x,pz=pos.z;streamTiles(px,pz,6);
  WMESH.position.set(Math.round(px/70)*70,0,Math.round(pz/70)*70);
- for(const c of CLD){c.position.x=px+((c.userData.bx-px+5000)%10000+10000)%10000-5000;c.position.z=pz+((c.userData.bz-pz+5000)%10000+10000)%10000-5000}
  radarTick(t)}
-function loop(t){if(R.xr.isPresenting)vrIn();const dt=Math.min(.05,(t-last)/1000);last=t;networkTick(t);networkRender(dt);gunTick(t);mpStepShots(dt);if(state==='fly')step(dt);else if(state==='eject')ghost(dt);if(state==='fly'||state==='crash'||state==='eject')bombStep(dt);crStep(dt);aimStep();fxStep(dt);if(R.xr.isPresenting)vrStep(dt);else cam(dt);lite(t);worldTick(t);if(shk>0){shk=Math.max(0,shk-dt*1.3);C.position.x+=rn(-1,1)*shk*6;C.position.y+=rn(-1,1)*shk*6}C.fov+=((state==='fly'&&(bsh||keys.z)&&boost>.02?80:65)-C.fov)*Math.min(1,dt*5);C.updateProjectionMatrix();SKYM.position.copy(R.xr.isPresenting?RIG.position:C.position);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();const sp=SKYM.position.clone().addScaledVector(SD,6000).project(C);PM.uniforms.sun.value.set(sp.x*.5+.5,sp.y*.5+.5);PM.uniforms.k.value=sm(0,.4,C.getWorldDirection(V(0,0,0)).dot(SD))*(1-sm(.9,1.5,Math.max(Math.abs(sp.x),Math.abs(sp.y))));WM.map.offset.x+=dt*.003;if(R.xr.isPresenting)R.render(S,C);else{R.setRenderTarget(RT);R.render(S,C);R.setRenderTarget(null);R.render(PS,PC)}}
+function loop(t){if(R.xr.isPresenting)vrIn();const dt=Math.min(.05,(t-last)/1000);last=t;networkTick(t);networkRender(dt);gunTick(t);mpStepShots(dt);if(state==='fly')step(dt);else if(state==='eject')ghost(dt);if(state==='fly'||state==='crash'||state==='eject')bombStep(dt);crStep(dt);aimStep();fxStep(dt);if(R.xr.isPresenting)vrStep(dt);else if(vrPreview)vrPreviewStep(dt);else cam(dt);lite(t);worldTick(t);if(shk>0){shk=Math.max(0,shk-dt*1.3);C.position.x+=rn(-1,1)*shk*6;C.position.y+=rn(-1,1)*shk*6}C.fov+=((state==='fly'&&(bsh||keys.z)&&boost>.02?80:65)-C.fov)*Math.min(1,dt*5);C.updateProjectionMatrix();SKYM.position.copy((R.xr.isPresenting||vrPreview)?RIG.position:C.position);C.updateMatrixWorld();C.matrixWorldInverse.copy(C.matrixWorld).invert();const sp=SKYM.position.clone().addScaledVector(SD,6000).project(C);PM.uniforms.sun.value.set(sp.x*.5+.5,sp.y*.5+.5);PM.uniforms.k.value=sm(0,.4,C.getWorldDirection(V(0,0,0)).dot(SD))*(1-sm(.9,1.5,Math.max(Math.abs(sp.x),Math.abs(sp.y))));WM.map.offset.x+=dt*.003;if(R.xr.isPresenting)R.render(S,C);else{R.setRenderTarget(RT);R.render(S,C);R.setRenderTarget(null);R.render(PS,PC)}}
 
 // controls
 let flaps=0,gear=1,brk=0,bsh=0,boost=1,why='',shk=0,burn=0,ej=0,pn=0,bombs=5,lastDrop=0;const rb={l:0,r:0},P0=V(0,0,0),FX=[],rn=(a,b)=>a+worldRandom()*(b-a),RV=m=>V(rn(-1,1),rn(-.3,1),rn(-1,1)).normalize().multiplyScalar(m);
@@ -963,7 +957,7 @@ const GPm=new THREE.Mesh(new THREE.PlaneGeometry(.5,.23),new THREE.MeshBasicMate
 vb(.6,.03,.5,0x222222,0,-.52,.05);
 [-1,1].forEach(s=>{vb(.06,.2,1.2,0x6f7b4a,s*.38,-.4,-.3);vb(.03,.42,.03,0x222222,s*.38,-.09,-.75);vb(3.2,.05,.9,0x6f7b4a,s*2,-.62,-.2)});vb(.8,.34,1.3,0x6f7b4a,0,-.55,-1.7);vb(.8,.03,.03,0x222222,0,.12,-.75);const PB=vb(2,.1,.03,0x222222,0,-.5,-2.4);
 const bEj=vb(.07,.03,.05,0xaa1515,.3,.03,.09,DSH),lbl=(t,x)=>{const c=document.createElement('canvas');c.width=128;c.height=32;const x2=c.getContext('2d');x2.fillStyle='#ddd';x2.font='bold 22px sans-serif';x2.textAlign='center';x2.fillText(t,64,24);const m=new THREE.Mesh(new THREE.PlaneGeometry(.1,.025),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));m.rotation.x=-PI/2;m.position.set(x,.034,.14);DSH.add(m)};
-lbl('GEAR',-.3);lbl('FLAPS',-.2);lbl('EJECT',.3);vb(.8,.03,.03,0x222222,0,.45,-.2);vb(.2,.15,.06,0x222222,0,.05,.33);
+lbl('GEAR',-.3);lbl('FLAPS',-.2);lbl('BRAKE',.08);lbl('EJECT',.3);const bBrake=vb(.075,.035,.055,0xb3261e,.08,.03,.09,DSH);vb(.8,.03,.03,0x222222,0,.45,-.2);vb(.2,.15,.06,0x222222,0,.05,.33);
 [-1,1].forEach(s=>{vb(.03,.75,.03,0x222222,s*.4,.05,-.2);vb(.06,.5,.02,0x7a1a1a,s*.12,-.2,.29);vb(.1,.03,.12,0x333333,s*.14,-.72,-.5)});vb(.5,.5,.04,0x222222,0,-.27,.32);vb(.12,.115,.46,0x2a2e35,-.24,-.5025,-.25);vb(.024,.014,.34,0x888888,-.24,-.443,-.25);{const c=document.createElement('canvas');c.width=128;c.height=32;const x2=c.getContext('2d');x2.fillStyle='#ddd';x2.font='bold 20px sans-serif';x2.textAlign='center';x2.fillText('THROTTLE',64,24);const m=new THREE.Mesh(new THREE.PlaneGeometry(.11,.0275),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));m.rotation.x=-PI/2;m.position.set(-.24,-.4435,-.045);CK.add(m)}
 SP.position.set(0,-.62,-.36);CK.add(SP);vb(.07,.05,.07,0x222222,0,-.64,-.36);
 const shf=new THREE.Mesh(new THREE.CylinderGeometry(.012,.014,.3,8),VM(0x333333));shf.position.y=.15;SP.add(shf);const SK=vb(.06,.06,.06,0x222222,0,.31,0,SP);vb(.02,.012,.02,0xff2020,0,.34,-.01,SP,0x550000);
@@ -986,16 +980,16 @@ function drawMsg(){const f=state==='fly';MSG.visible=!f;if(f){mk='';return}
  MX.fillStyle='#9fd0ff';MX.font='bold 22px sans-serif';MX.fillText(t3,256,178);MT.needsUpdate=true}
 function vrIn(){const ss=R.xr.getSession();if(!ss)return;RIG.updateMatrixWorld(true);const now=performance.now();vg=0;vru=0;bsh=0;brk=0;gunVrHeld=false;let hit=0,rs=0,hovT=0,hovS=0,seenL=0,seenR=0;
  if(state!==ps){ps=state;stT=now;vt=0;vg2=0;SP.rotation.set(0,0,0)}
- HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,bombDown=!!(b[4]&&b[4].pressed),bombEdge=bombDown&&!h.a,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.07;
-  if(!L&&tr)gunVrHeld=true;h.a=bombDown;
+ HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,bombDown=!!(b[4]&&b[4].pressed),bombEdge=bombDown&&!h.a,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.075;const brakeHover=near(bBrake);
+  if(!L&&tr&&!brakeHover)gunVrHeld=true;h.a=bombDown;
   let any=0;for(let i=0;i<b.length;i++)if(i!==3&&b[i]&&b[i].pressed)any|=1<<i;const fresh=any&~h.bm;h.bm=any;h.t=tr;h.g.userData.f.forEach(j=>j.rotation.x=-gv*1.4);
   const rc=!!(b[3]&&b[3].pressed);if(rc&&!h.c){if(!vrCal()){cal=0;fr=0}}h.c=rc;
   if(L)seenL=1;else seenR=1;
   if(state!=='fly'){if(fresh&&now-stT>(state==='eject'?1500:700))rs=1;return}
-  if(ed&&near(bGear)){if(!grounded)gear^=1;ui();hit=1}if(ed&&near(bFlap)){flaps^=1;ui();hit=1}if(ed&&near(bEj)){eject();hit=1}
+  if(ed&&near(bGear)){if(!grounded)gear^=1;ui();hit=1}if(ed&&near(bFlap)){flaps^=1;ui();hit=1}if(ed&&near(bEj)){eject();hit=1}if(tr&&brakeHover){brk=1;hit=1}
   if(L){const d=dseg(tip,TA,TB);hovT=d<.2?1:0;
    if(gv>.5&&(vt||hovT)){if(!vt)vtO=tip.z-THK.position.z;vt=1;const before=thr;thr=Math.max(0,Math.min(1,(TZ0-(tip.z-vtO))/TZR));if(Math.abs(thr-before)>.004)vrPulse('left',.18,24,105)}else if(gv<.35)vt=0;
-   if(tr&&!hit)bsh=1;if(b[4]&&b[4].pressed)brk=1}
+   if(tr&&!hit&&!brakeHover)bsh=1;if(b[4]&&b[4].pressed)brk=1}
   else{vru=g.axes[2]||0;const base=SP.position,d=dseg(tip,base,V(0,.31,0).add(base));hovS=d<.2?1:0;
    if(gv>.5&&(vg2||hovS)){if(!vg2)vsO.copy(tip);vg2=1;vg=1;const v=tip.clone().sub(vsO);vp=vcl(v.z*4);vro=vcl(v.x*4);SP.rotation.set(vcl(v.z*2.5,.6),0,-vcl(v.x*2.5,.6))}else if(gv<.35){vg2=0;SP.rotation.set(0,0,0)}
    if(bombEdge&&!hit)drop()}});
@@ -1010,13 +1004,70 @@ function drawDash(){const X=DGX,fly=state==='fly',pp=PLN[pn],al=pos.y-Math.max(0
  X.fillStyle='#ffb020';X.fillRect(160,82,60,4);
  dial(310,()=>{X.fillStyle='#111';X.fillRect(0,0,512,256);nd(310,al/500*6.28,56)});
  X.fillStyle='#7fffa0';X.font='bold 22px monospace';X.fillText('KM/H',396,34);X.fillText('ALT m',396,104);X.font='bold 34px monospace';X.fillText(sp|0,396,72);X.fillText(al|0,396,142);
- X.font='bold 22px monospace';(fly?['THR '+(thr*100|0)+'%  GEAR '+(gear?'DN':'UP')+'  FLAP '+(flaps?'ON':'OFF'),MP.inRoom?'PILOTS '+MP.players.length+'/4  HULL '+(MP.health.get(MP.id)??100)+'%':'',pn==4?'BOMBS '+bombs:'']:[$('os').textContent.slice(0,36),'PRESS ANY BUTTON TO FLY']).forEach((s,i)=>X.fillText(s,12,196+i*28));
+ X.font='bold 22px monospace';(fly?['THR '+(thr*100|0)+'%  GEAR '+(gear?'DN':'UP')+'  FLAP '+(flaps?'ON':'OFF')+(brk?'  BRK ON':''),MP.inRoom?'PILOTS '+MP.players.length+'/4  HULL '+(MP.health.get(MP.id)??100)+'%':'',pn==4?'BOMBS '+bombs:'']:[$('os').textContent.slice(0,36),'PRESS ANY BUTTON TO FLY']).forEach((s,i)=>X.fillText(s,12,196+i*28));
  const hint=fly&&grounded?(thr<.9?'PUSH THROTTLE FORWARD':spd>pp.sv?'PULL BACK NOW!':'ACCELERATING...'):fly&&spd<pp.sv*.9?'STALL - PUSH NOSE DOWN':'';X.fillStyle='#ff5040';X.fillText(hint,12,250);DGT.needsUpdate=true}
 function vrStep(dt){AP.position.copy(pos);AP.quaternion.copy(q);AP.visible=false;RIG.quaternion.copy(q);PB.rotation.z+=(10+thr*60)*dt;
  if(!cal){fr++;const e=R.xr.getCamera(C).matrix.elements;if(fr>90||(fr>15&&e[13]>.2)){CK.position.set(e[12],e[13],e[14]);cal=1}}CK.visible=!!cal;
  RIG.position.copy(pos).add((pn==4?V(0,1.15,-4.3):V(0,.95,-1.1)).applyQuaternion(q)).sub(CK.position.clone().applyQuaternion(q));
- THK.position.z=TZ0-TZR*thr;bGear.material.emissive.setHex(gear?0x108020:0);bFlap.material.emissive.setHex(flaps?0x203a90:0);
+ THK.position.z=TZ0-TZR*thr;bGear.material.emissive.setHex(gear?0x108020:0);bFlap.material.emissive.setHex(flaps?0x203a90:0);bBrake.material.emissive.setHex(brk?0x9b1710:0x160303);
  drawMsg();if(!(fc++%3))drawDash()}
+// Desktop VR emulator: render the actual WebXR cockpit, but replace headset tracking
+// with mouse-look so the cockpit can be inspected without a headset.
+let vrPreview=false,previewYaw=0,previewPitch=0,previewDragging=false,previewThrottleDrag=false,previewLastX=0,previewLastY=0;
+const previewRay=new THREE.Raycaster(),previewNdc=new THREE.Vector2(),previewHead=V(0,1.6,0);
+function vrPreviewStep(dt){
+ AP.position.copy(pos);AP.quaternion.copy(q);AP.visible=false;RIG.visible=true;CK.visible=true;RIG.quaternion.copy(q);
+ // Simulate a standing headset position above the cockpit floor; this uses the same
+ // cockpit geometry and seat offset as the real immersive view.
+ CK.position.copy(previewHead);
+ RIG.position.copy(pos).add((pn==4?V(0,1.15,-4.3):V(0,.95,-1.1)).applyQuaternion(q)).sub(CK.position.clone().applyQuaternion(q));
+ C.position.copy(previewHead);C.rotation.order='YXZ';C.rotation.set(previewPitch,previewYaw,0);
+ THK.position.z=TZ0-TZR*thr;PB.rotation.z+=(10+thr*60)*dt;
+ bGear.material.emissive.setHex(gear?0x108020:0);bFlap.material.emissive.setHex(flaps?0x203a90:0);bBrake.material.emissive.setHex(brk?0x9b1710:0x160303);
+ drawMsg();if(!(fc++%3))drawDash();
+}
+function startVrPreview(){
+ if(R.xr.isPresenting||vrPreview)return;
+ vrPreview=true;previewYaw=0;previewPitch=0;previewDragging=false;previewThrottleDrag=false;
+ $('ov').style.display='none';document.body.classList.add('vr-preview');
+ CK.position.copy(previewHead);CK.visible=true;RIG.visible=true;RIG.add(C);
+ C.position.copy(previewHead);C.rotation.order='YXZ';C.rotation.set(0,0,0);C.near=.2;C.updateProjectionMatrix();
+ vrPreviewStep(0);RIG.updateMatrixWorld(true);C.updateMatrixWorld(true);
+}
+function stopVrPreview(){
+ if(!vrPreview)return;vrPreview=false;previewDragging=false;previewThrottleDrag=false;document.body.classList.remove('vr-preview');
+ if(C.parent===RIG)RIG.remove(C);RIG.visible=false;CK.position.set(0,0,0);C.position.set(0,0,0);C.rotation.set(0,0,0);C.quaternion.identity();
+ C.near=qn;C.updateProjectionMatrix();cam(1);$('ov').style.display='flex';
+}
+function previewPick(event){
+ const rect=R.domElement.getBoundingClientRect();previewNdc.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+ RIG.updateMatrixWorld(true);C.updateMatrixWorld(true);previewRay.setFromCamera(previewNdc,C);
+ const hits=previewRay.intersectObjects([THK,bGear,bFlap,bBrake,bEj],false);return hits.length?hits[0].object:null;
+}
+R.domElement.addEventListener('pointerdown',event=>{
+ if(!vrPreview||event.button!==0)return;
+ const picked=previewPick(event);
+ if(picked===THK){previewThrottleDrag=true;previewLastY=event.clientY;try{R.domElement.setPointerCapture(event.pointerId)}catch(_){}event.preventDefault();return}
+ if(picked===bBrake){brk=brk?0:1;event.preventDefault();return}
+ if(picked===bFlap){flaps^=1;ui();event.preventDefault();return}
+ if(picked===bGear){if(!grounded)gear^=1;ui();event.preventDefault();return}
+ if(picked===bEj){if(state==='fly')eject();event.preventDefault();return}
+ previewDragging=true;previewLastX=event.clientX;previewLastY=event.clientY;R.domElement.classList.add('preview-dragging');
+ try{R.domElement.setPointerCapture(event.pointerId)}catch(_){}event.preventDefault();
+});
+R.domElement.addEventListener('pointermove',event=>{
+ if(!vrPreview)return;
+ if(previewThrottleDrag){const dy=event.clientY-previewLastY;thr=Math.max(0,Math.min(1,thr-dy/180));previewLastY=event.clientY;return}
+ if(!previewDragging)return;
+ const dx=event.clientX-previewLastX,dy=event.clientY-previewLastY;previewLastX=event.clientX;previewLastY=event.clientY;
+ previewYaw-=dx*.004;previewPitch=Math.max(-1.15,Math.min(1.15,previewPitch-dy*.004));
+});
+const previewPointerEnd=()=>{previewDragging=false;previewThrottleDrag=false;R.domElement.classList.remove('preview-dragging')};
+R.domElement.addEventListener('pointerup',previewPointerEnd);R.domElement.addEventListener('pointercancel',previewPointerEnd);
+$('vrPreview').onpointerdown=e=>{e.stopPropagation();startVrPreview()};
+$('previewExit').onpointerdown=e=>{e.stopPropagation();stopVrPreview()};
+$('previewReset').onpointerdown=e=>{e.stopPropagation();previewYaw=0;previewPitch=0;C.rotation.set(0,0,0)};
+addEventListener('keydown',e=>{if(vrPreview&&e.key==='Escape'){stopVrPreview();e.preventDefault()}});
 $('vr').onpointerdown=async e=>{e.stopPropagation();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});s.addEventListener('end',()=>{C.near=qn;C.updateProjectionMatrix();RIG.remove(C);RIG.visible=false;setGQ(qb);R.setSize(innerWidth,innerHeight)});qn=C.near;C.near=.2;C.updateProjectionMatrix();RIG.add(C);RIG.visible=true;cal=0;fr=0;qb=gq;await R.xr.setSession(s);setGQ(1);if(state==='ready'||state==='crash'){if(!(MP.inRoom&&!MP.started)){go();thr=1}}}catch(err){$('vr').textContent='VR not available here'}};
 const L=$('L'),sb=$('sb'),sk=$('sk'),RAD=55;
 L.onpointerdown=e=>{if(e.pointerType==='mouse'&&gunCan()){gunStart(e);return}stk.on=1;stk.id=e.pointerId;stk.ox=e.clientX;stk.oy=e.clientY;L.setPointerCapture(e.pointerId);sb.style.left=e.clientX-RAD+'px';sb.style.top=e.clientY-RAD+'px';sb.style.display='block';sk.style.transform=''};
