@@ -42,7 +42,7 @@ body.ej #ex{display:block}body.ej #bm,body.ej #bx,body.ej #rr,body.ej #thr,body.
 <div id="bx"><button class="rb" id="bb">Boost</button><button class="rb" id="bk">Brake</button><button class="rb" id="bf">Flaps</button><button class="rb" id="bg">Gear</button></div><div id="rr"><button class="rb" id="rl">◀</button><button class="rb" id="rrb">▶</button></div>
 <button id="ex">Exit</button><button id="bm">BOMB<br>5</button><div id="L"></div><div id="sb"><div id="sk"></div></div>
 <div id="thr"><div id="tf"></div></div><div class="h" id="tw">Throttle</div>
-<div id="ov"><div><h1>Sky Pilot</h1><p id="os">Slide the throttle up on the right. At about 150 km/h, drag down on the left to lift off.</p><p>Drag on the left side to steer. Lower the gear and use flaps to land, brake to stop, boost to speed up. Keys: WASD, Shift/Ctrl, Q/E, G, X, B, Z, P, J (eject). Bomber: tap BOMB or press Space to drop a bomb.</p><div id="pk"></div><div id="gs"><button id="gq"></button><button id="gl"></button><button id="vr">Enter VR</button></div><span class="go" id="gb">Tap to fly</span></div></div>
+<div id="ov"><div><h1>Sky Pilot</h1><p id="os">Slide the throttle up on the right. At about 150 km/h, drag down on the left to lift off.</p><p>Drag on the left side to steer. Lower the gear and use flaps to land, brake to stop, boost to speed up. Keys: WASD, Shift/Ctrl, Q/E, G, X, B, Z, P, J (eject). Bomber: tap BOMB or press Space to drop a bomb.</p><p>VR: squeeze the grip button to hold the throttle (left, beside your knee) and the stick (right). Click a thumbstick to recenter the cockpit. After a crash you restart automatically, or press any button.</p><div id="pk"></div><div id="gs"><button id="gq"></button><button id="gl"></button><button id="vr">Enter VR</button></div><span class="go" id="gb">Tap to fly</span></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=Math.PI;
@@ -329,27 +329,52 @@ $('gq').onpointerdown=e=>{e.stopPropagation();setGQ((gq+1)%4);sv()};$('gl').onpo
 const RIG=new THREE.Group(),CK=new THREE.Group(),VM=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0}),vcl=(x,m)=>Math.max(-(m||1),Math.min(m||1,x)),
  vb=(w,h,d,c,x,y,z,o,e)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),VM(c,e));m.position.set(x,y,z);(o||CK).add(m);return m},
  DGC=document.createElement('canvas'),DGX=DGC.getContext('2d'),DGT=new THREE.CanvasTexture(DGC),DSH=vb(.8,.03,.34,0x1c1f24,0,-.3,-.55),SP=new THREE.Group(),
- THK=vb(.05,.045,.07,0xcc2222,-.36,-.37,-.27),bGear=vb(.07,.03,.05,0x1a6a2a,-.3,.03,.09,DSH),bFlap=vb(.07,.03,.05,0x2a4a8a,-.2,.03,.09,DSH),
- HD=[0,1].map(i=>({g:R.xr.getControllerGrip(i),src:null,t:0,c:0}));
-let vp=0,vro=0,vru=0,vg=0,vg2=0,vt=0,cal=0,fr=0,fc=0,qb=2,qn=1,vsO=V(0,0,0);
+ THK=vb(.045,.09,.06,0xcc2222,-.24,-.39,-.12),bGear=vb(.07,.03,.05,0x1a6a2a,-.3,.03,.09,DSH),bFlap=vb(.07,.03,.05,0x2a4a8a,-.2,.03,.09,DSH),
+ HD=[0,1].map(i=>({g:R.xr.getControllerGrip(i),src:null,t:0,c:0,bm:0}));
+let vp=0,vro=0,vru=0,vg=0,vg2=0,vt=0,cal=0,fr=0,fc=0,qb=2,qn=1,vsO=V(0,0,0),ps='ready',stT=0,vtO=0,mk='';
+const TX=-.24,TY=-.4,TZ0=-.12,TZR=.24,TA=V(TX,TY,TZ0),TB=V(TX,TY,TZ0-TZR);
 DGC.width=512;DGC.height=256;DSH.rotation.x=.7;RIG.visible=false;S.add(RIG);RIG.add(CK);R.xr.enabled=true;R.xr.setReferenceSpaceType('local-floor');
 const GPm=new THREE.Mesh(new THREE.PlaneGeometry(.5,.23),new THREE.MeshBasicMaterial({map:DGT}));GPm.rotation.x=-PI/2;GPm.position.set(0,.02,-.06);DSH.add(GPm);
 vb(.6,.03,.5,0x222222,0,-.52,.05);
 [-1,1].forEach(s=>{vb(.06,.2,1.2,0x6f7b4a,s*.38,-.4,-.3);vb(.03,.42,.03,0x222222,s*.38,-.09,-.75);vb(3.2,.05,.9,0x6f7b4a,s*2,-.62,-.2)});vb(.8,.34,1.3,0x6f7b4a,0,-.55,-1.7);vb(.8,.03,.03,0x222222,0,.12,-.75);const PB=vb(2,.1,.03,0x222222,0,-.5,-2.4);
 const bEj=vb(.07,.03,.05,0xaa1515,.3,.03,.09,DSH),lbl=(t,x)=>{const c=document.createElement('canvas');c.width=128;c.height=32;const x2=c.getContext('2d');x2.fillStyle='#ddd';x2.font='bold 22px sans-serif';x2.textAlign='center';x2.fillText(t,64,24);const m=new THREE.Mesh(new THREE.PlaneGeometry(.1,.025),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));m.rotation.x=-PI/2;m.position.set(x,.034,.14);DSH.add(m)};
 lbl('GEAR',-.3);lbl('FLAPS',-.2);lbl('EJECT',.3);vb(.8,.03,.03,0x222222,0,.45,-.2);vb(.2,.15,.06,0x222222,0,.05,.33);
-[-1,1].forEach(s=>{vb(.03,.75,.03,0x222222,s*.4,.05,-.2);vb(.06,.5,.02,0x7a1a1a,s*.12,-.2,.29);vb(.1,.03,.12,0x333333,s*.14,-.72,-.5)});vb(.5,.5,.04,0x222222,0,-.27,.32);vb(.08,.04,.4,0x222222,-.36,-.43,-.42);vb(.02,.02,.34,0x555555,-.36,-.4,-.42);
+[-1,1].forEach(s=>{vb(.03,.75,.03,0x222222,s*.4,.05,-.2);vb(.06,.5,.02,0x7a1a1a,s*.12,-.2,.29);vb(.1,.03,.12,0x333333,s*.14,-.72,-.5)});vb(.5,.5,.04,0x222222,0,-.27,.32);vb(.12,.115,.46,0x2a2e35,-.24,-.5025,-.25);vb(.024,.014,.34,0x888888,-.24,-.443,-.25);{const c=document.createElement('canvas');c.width=128;c.height=32;const x2=c.getContext('2d');x2.fillStyle='#ddd';x2.font='bold 20px sans-serif';x2.textAlign='center';x2.fillText('THROTTLE',64,24);const m=new THREE.Mesh(new THREE.PlaneGeometry(.11,.0275),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));m.rotation.x=-PI/2;m.position.set(-.24,-.4435,-.045);CK.add(m)}
 SP.position.set(0,-.62,-.36);CK.add(SP);vb(.07,.05,.07,0x222222,0,-.64,-.36);
-const shf=new THREE.Mesh(new THREE.CylinderGeometry(.012,.014,.3,8),VM(0x333333));shf.position.y=.15;SP.add(shf);vb(.045,.05,.045,0x111111,0,.31,0,SP);vb(.02,.012,.02,0xff2020,0,.34,-.01,SP,0x550000);
+const shf=new THREE.Mesh(new THREE.CylinderGeometry(.012,.014,.3,8),VM(0x333333));shf.position.y=.15;SP.add(shf);const SK=vb(.06,.06,.06,0x222222,0,.31,0,SP);vb(.02,.012,.02,0xff2020,0,.34,-.01,SP,0x550000);
 function mkHand(i){const g=new THREE.Group(),m=VM(0xd9a77f),p=new THREE.Mesh(new THREE.BoxGeometry(.085,.03,.1),m),f=[];p.position.z=-.02;g.add(p);[-.032,-.011,.011,.032].forEach(x=>{const j=new THREE.Group(),s=new THREE.Mesh(new THREE.BoxGeometry(.017,.017,.075),m);j.position.set(x,0,-.07);s.position.z=-.037;j.add(s);g.add(j);f.push(j)});const t=new THREE.Group(),ts=new THREE.Mesh(new THREE.BoxGeometry(.02,.02,.06),m);t.position.set(i?-.05:.05,0,-.03);ts.position.z=-.03;t.add(ts);t.rotation.y=i?.5:-.5;g.add(t);g.userData.f=f;return g}
 HD.forEach((h,i)=>{const hm=mkHand(i);h.g.add(hm);h.g.userData.f=hm.userData.f;RIG.add(h.g);h.g.addEventListener('connected',e=>h.src=e.data);h.g.addEventListener('disconnected',()=>h.src=null)});
-function vrIn(){const ss=R.xr.getSession();if(!ss)return;RIG.updateMatrixWorld(true);vg=0;vru=0;bsh=0;brk=0;let hit=0;
- HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.07;h.t=tr;h.g.userData.f.forEach(j=>j.rotation.x=-gv*1.4);
-  const rc=!!(b[3]&&b[3].pressed);if(rc&&!h.c){cal=0;fr=0}h.c=rc;
-  if(state!=='fly'){if(ed&&state!=='eject'){go();thr=1}return}
+const MC=document.createElement('canvas');MC.width=512;MC.height=200;const MX=MC.getContext('2d'),MT=new THREE.CanvasTexture(MC),MSG=new THREE.Mesh(new THREE.PlaneGeometry(.8,.3125),new THREE.MeshBasicMaterial({map:MT,transparent:true,depthTest:false,depthWrite:false,fog:false}));MSG.position.set(0,0,-.85);MSG.renderOrder=999;MSG.visible=false;CK.add(MSG);
+const dseg=(p,a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/ab.lengthSq()));return p.distanceTo(a.clone().addScaledVector(ab,t))};
+function vrCal(){const e=R.xr.getCamera(C).matrix.elements;if(e[13]>.2){CK.position.set(e[12],e[13],e[14]);cal=1;return 1}return 0}
+function vrRestart(){const pz=state==='pause';go();if(!pz){thr=1;vrCal()}vt=0;vg2=0;SP.rotation.set(0,0,0);ps=state;stT=performance.now()}
+function drawMsg(){const f=state==='fly';MSG.visible=!f;if(f){mk='';return}
+ const sec=Math.max(0,Math.ceil((4500-(performance.now()-stT))/1000)),c=state==='crash',e=state==='eject',
+  t1=c?'CRASHED':e?'EJECTED':state==='pause'?'PAUSED':'SKY PILOT',
+  t3=c?'Restarting in '+sec+'  (or press any button)':'Press any button to fly',
+  t2=c?$('os').textContent:e?'Your plane is gone.':'',key=t1+'|'+t2+'|'+t3;
+ if(key===mk)return;mk=key;
+ MX.clearRect(0,0,512,200);MX.fillStyle='rgba(8,18,30,.85)';MX.fillRect(0,0,512,200);MX.strokeStyle='#ffb020';MX.lineWidth=4;MX.strokeRect(2,2,508,196);MX.textAlign='center';
+ MX.fillStyle=c?'#ff6a5a':'#ffb020';MX.font='bold 48px sans-serif';MX.fillText(t1,256,60);
+ MX.fillStyle='#fff';MX.font='bold 20px sans-serif';const k=t2.indexOf(' Score ');(k>0?[t2.slice(0,k),t2.slice(k+1)]:[t2]).forEach((l,n)=>MX.fillText(l,256,96+n*26));
+ MX.fillStyle='#9fd0ff';MX.font='bold 22px sans-serif';MX.fillText(t3,256,178);MT.needsUpdate=true}
+function vrIn(){const ss=R.xr.getSession();if(!ss)return;RIG.updateMatrixWorld(true);const now=performance.now();vg=0;vru=0;bsh=0;brk=0;let hit=0,rs=0,hovT=0,hovS=0,seenL=0,seenR=0;
+ if(state!==ps){ps=state;stT=now;vt=0;vg2=0;SP.rotation.set(0,0,0)}
+ HD.forEach(h=>{const s=h.src,g=s&&s.gamepad;if(!g)return;const b=g.buttons,L=s.handedness==='left',tr=!!(b[0]&&b[0].pressed),gv=b[1]?b[1].value:0,ed=tr&&!h.t,tip=CK.worldToLocal(h.g.localToWorld(V(0,0,-.06))),near=m=>CK.worldToLocal(m.getWorldPosition(V(0,0,0))).distanceTo(tip)<.07;
+  let any=0;for(let i=0;i<b.length;i++)if(i!==3&&b[i]&&b[i].pressed)any|=1<<i;const fresh=any&~h.bm;h.bm=any;h.t=tr;h.g.userData.f.forEach(j=>j.rotation.x=-gv*1.4);
+  const rc=!!(b[3]&&b[3].pressed);if(rc&&!h.c){if(!vrCal()){cal=0;fr=0}}h.c=rc;
+  if(L)seenL=1;else seenR=1;
+  if(state!=='fly'){if(fresh&&now-stT>(state==='eject'?1500:700))rs=1;return}
   if(ed&&near(bGear)){if(!grounded)gear^=1;ui();hit=1}if(ed&&near(bFlap)){flaps^=1;ui();hit=1}if(ed&&near(bEj)){eject();hit=1}
-  if(L){if(gv>.6&&(vt||tip.distanceTo(THK.position)<.12)){vt=1;thr=Math.max(0,vcl((-.27-tip.z)/.3))}else if(gv<.4)vt=0;if(tr&&!hit)bsh=1;if(b[4]&&b[4].pressed)brk=1}
-  else{vru=g.axes[2]||0;const top=SP.position.clone().add(V(0,.31,0));if(gv>.6&&(vg2||tip.distanceTo(top)<.16)){if(!vg2)vsO.copy(tip).sub(SP.position);vg2=1;vg=1;const v=tip.sub(SP.position).sub(vsO);vp=vcl(v.z*4);vro=vcl(v.x*4);SP.rotation.set(vcl(v.z*2.5,.6),0,-vcl(v.x*2.5,.6))}else if(gv<.4){vg2=0;SP.rotation.set(0,0,0)}if(ed&&!hit)drop()}})}
+  if(L){const d=dseg(tip,TA,TB);hovT=d<.2?1:0;
+   if(gv>.5&&(vt||hovT)){if(!vt)vtO=tip.z-THK.position.z;vt=1;thr=Math.max(0,Math.min(1,(TZ0-(tip.z-vtO))/TZR))}else if(gv<.35)vt=0;
+   if(tr&&!hit)bsh=1;if(b[4]&&b[4].pressed)brk=1}
+  else{vru=g.axes[2]||0;const base=SP.position,d=dseg(tip,base,V(0,.31,0).add(base));hovS=d<.2?1:0;
+   if(gv>.5&&(vg2||hovS)){if(!vg2)vsO.copy(tip);vg2=1;vg=1;const v=tip.clone().sub(vsO);vp=vcl(v.z*4);vro=vcl(v.x*4);SP.rotation.set(vcl(v.z*2.5,.6),0,-vcl(v.x*2.5,.6))}else if(gv<.35){vg2=0;SP.rotation.set(0,0,0)}
+   if(ed&&!hit)drop()}});
+ if(!seenL)vt=0;if(!seenR){vg2=0;SP.rotation.set(0,0,0)}
+ THK.material.emissive.setHex(vt?0xff7a00:hovT?0x7a2a00:0x2a0000);SK.material.emissive.setHex(vg2?0x806000:hovS?0x403000:0);
+ if(state!=='fly'&&(rs||(state==='crash'&&now-stT>4500)))vrRestart()}
 function drawDash(){const X=DGX,fly=state==='fly',pp=PLN[pn],al=pos.y-Math.max(0,H(pos.x,pos.z)),sp=spd*3.6,pit=Math.asin(vcl(F.y)),rol=Math.atan2(Rt.y,V(0,1,0).applyQuaternion(q).y);
  X.fillStyle='#0b1118';X.fillRect(0,0,512,256);
  const dial=(cx,fn)=>{X.save();X.beginPath();X.arc(cx,84,70,0,7);X.clip();fn();X.restore();X.strokeStyle='#999';X.lineWidth=5;X.beginPath();X.arc(cx,84,70,0,7);X.stroke()},nd=(cx,a,l)=>{X.strokeStyle='#ffb020';X.lineWidth=5;X.beginPath();X.moveTo(cx,84);X.lineTo(cx+Math.sin(a)*l,84-Math.cos(a)*l);X.stroke()};
@@ -358,13 +383,13 @@ function drawDash(){const X=DGX,fly=state==='fly',pp=PLN[pn],al=pos.y-Math.max(0
  X.fillStyle='#ffb020';X.fillRect(160,82,60,4);
  dial(310,()=>{X.fillStyle='#111';X.fillRect(0,0,512,256);nd(310,al/500*6.28,56)});
  X.fillStyle='#7fffa0';X.font='bold 22px monospace';X.fillText('KM/H',396,34);X.fillText('ALT m',396,104);X.font='bold 34px monospace';X.fillText(sp|0,396,72);X.fillText(al|0,396,142);
- X.font='bold 22px monospace';(fly?['THR '+(thr*100|0)+'%  GEAR '+(gear?'DN':'UP')+'  FLAP '+(flaps?'ON':'OFF'),pn==4?'BOMBS '+bombs:'']:[$('os').textContent.slice(0,36),'PULL TRIGGER TO FLY']).forEach((s,i)=>X.fillText(s,12,196+i*28));
+ X.font='bold 22px monospace';(fly?['THR '+(thr*100|0)+'%  GEAR '+(gear?'DN':'UP')+'  FLAP '+(flaps?'ON':'OFF'),pn==4?'BOMBS '+bombs:'']:[$('os').textContent.slice(0,36),'PRESS ANY BUTTON TO FLY']).forEach((s,i)=>X.fillText(s,12,196+i*28));
  const hint=fly&&grounded?(thr<.9?'PUSH THROTTLE FORWARD':spd>pp.sv?'PULL BACK NOW!':'ACCELERATING...'):fly&&spd<pp.sv*.9?'STALL - PUSH NOSE DOWN':'';X.fillStyle='#ff5040';X.fillText(hint,12,250);DGT.needsUpdate=true}
 function vrStep(dt){AP.position.copy(pos);AP.quaternion.copy(q);AP.visible=false;RIG.quaternion.copy(q);PB.rotation.z+=(10+thr*60)*dt;
- if(!cal&&++fr>8){CK.position.setFromMatrixPosition(R.xr.getCamera(C).matrix);cal=1}
+ if(!cal){fr++;const e=R.xr.getCamera(C).matrix.elements;if(fr>90||(fr>15&&e[13]>.2)){CK.position.set(e[12],e[13],e[14]);cal=1}}CK.visible=!!cal;
  RIG.position.copy(pos).add((pn==4?V(0,1.15,-4.3):V(0,.95,-1.1)).applyQuaternion(q)).sub(CK.position.clone().applyQuaternion(q));
- THK.position.z=-.27-.3*thr;bGear.material.emissive.setHex(gear?0x108020:0);bFlap.material.emissive.setHex(flaps?0x203a90:0);
- if(!(fc++%3))drawDash()}
+ THK.position.z=TZ0-TZR*thr;bGear.material.emissive.setHex(gear?0x108020:0);bFlap.material.emissive.setHex(flaps?0x203a90:0);
+ drawMsg();if(!(fc++%3))drawDash()}
 $('vr').onpointerdown=async e=>{e.stopPropagation();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});s.addEventListener('end',()=>{C.near=qn;C.updateProjectionMatrix();RIG.remove(C);RIG.visible=false;setGQ(qb);R.setSize(innerWidth,innerHeight)});qn=C.near;C.near=.2;C.updateProjectionMatrix();RIG.add(C);RIG.visible=true;cal=0;fr=0;qb=gq;await R.xr.setSession(s);setGQ(1);if(state==='ready'||state==='crash'){go();thr=1}}catch(err){$('vr').textContent='VR not available here'}};
 const L=$('L'),sb=$('sb'),sk=$('sk'),RAD=55;
 L.onpointerdown=e=>{stk.on=1;stk.id=e.pointerId;stk.ox=e.clientX;stk.oy=e.clientY;L.setPointerCapture(e.pointerId);sb.style.left=e.clientX-RAD+'px';sb.style.top=e.clientY-RAD+'px';sb.style.display='block';sk.style.transform=''};
